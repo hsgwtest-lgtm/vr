@@ -1,5 +1,5 @@
 // つながっていれば常に最新を取得し、オフラインのときだけ保存分を使う
-const CACHE = 'sorashima-v1';
+const CACHE = 'sorashima-v2';
 const FILES = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/main.js', 'js/world.js', 'js/toys.js', 'js/hands.js', 'js/sound.js', 'js/geo.js',
   'vendor/three.module.min.js', 'vendor/three.core.min.js', 'vendor/cannon-es.js', 'vendor/BufferGeometryUtils.js'];

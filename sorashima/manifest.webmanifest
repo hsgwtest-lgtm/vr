@@ -3,7 +3,7 @@
   "short_name": "そらしま VR",
   "description": "空に浮かぶ島で、つかんで投げて遊ぶはじめてのVR",
   "lang": "ja",
-  "id": "./",
+  "id": "/vr/sorashima/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
