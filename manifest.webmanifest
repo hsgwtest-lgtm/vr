@@ -1,0 +1,17 @@
+{
+  "name": "そらしま VR",
+  "short_name": "そらしま VR",
+  "description": "空に浮かぶ島で、つかんで投げて遊ぶはじめてのVR",
+  "lang": "ja",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4c9ae",
+  "theme_color": "#f4c9ae",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
