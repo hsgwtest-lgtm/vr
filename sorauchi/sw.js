@@ -1,5 +1,5 @@
 // つながっていれば常に最新を取得し、オフラインのときだけ保存分を使う
-const CACHE = 'sorauchi-v1';
+const CACHE = 'sorauchi-v2';
 const FILES = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/main.js', 'js/world.js', 'js/foes.js', 'js/guns.js', 'js/game.js', 'js/fx.js', 'js/sound.js', 'js/geo.js',
   'vendor/three.module.min.js', 'vendor/three.core.min.js', 'vendor/BufferGeometryUtils.js'];

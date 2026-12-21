@@ -25,7 +25,7 @@ const INFO = {
   dart: { r: 0.42, hp: 1, score: 150, eye: null, colors: [CORAL, GOLD] },
   heavy: { r: 0.8, hp: 4, score: 400, eye: [0.24, 0.5], colors: [GOLD, INK, CORAL] },
   pod: { r: 0.75, hp: 4, score: 300, eye: [0.27, 0.48], colors: [CREAM, CORAL] },
-  core: { r: 1.8, hp: 26, score: 3000, eye: [0.72, 1.2], colors: [INK, CORAL, GOLD, CREAM] },
+  core: { r: 1.8, hp: 40, score: 3000, eye: [0.72, 1.2], colors: [INK, CORAL, GOLD, CREAM] },
 };
 
 export function buildFoes(scene, fx, head) {
@@ -101,7 +101,7 @@ export function buildFoes(scene, fx, head) {
       p.vuln = inT >= 1;
     }
     if (!angry || inT < 1) { f.eye.material.color.setHex(0x4a6472); return; }
-    trigger(f, dt, 2.7, () => {
+    trigger(f, dt, 2.2, () => {
       const n = f.volley++ % 3;
       if (n === 0) for (let i = -2; i <= 2; i++) shoot(f.p, 4.2, i * 0.13);                     // 横に広がる
       else if (n === 1) for (let i = 0; i < 9; i++) shoot(f.p, 3.8, Math.cos(i * 0.698) * 0.1, Math.sin(i * 0.698) * 0.1); // 輪。動かなければ当たらない
@@ -114,10 +114,10 @@ export function buildFoes(scene, fx, head) {
       f.t += dt;
       f.flash = Math.max(0, f.flash - dt * 7);
       f.mat.emissive.setRGB(0.012 + f.flash, 0.01 + f.flash * 0.9, 0.008 + f.flash * 0.7);
-      if (f.kind === 'core') { moveBoss(f, dt, () => { if (foes.length < 4) spawn('dart', Math.random() < 0.5 ? -60 : 60, 1.5); }); continue; }
+      if (f.kind === 'core') { moveBoss(f, dt, () => { if (foes.length < 5) { const s = Math.random() < 0.5 ? -1 : 1; spawn('dart', s * 60, 1.5); if (Math.random() < 0.5) spawn('dart', s * -120, 1.2); }; }); continue; }
       if (f.kind === 'pod') {
         f.g.lookAt(head);
-        if (f.vuln) trigger(f, dt, 7.5, () => shoot(f.p, 4.2));
+        if (f.vuln) trigger(f, dt, 6, () => shoot(f.p, 4.5));
         continue;
       }
       if (f.kind === 'dart') {
@@ -126,7 +126,7 @@ export function buildFoes(scene, fx, head) {
         if (!f.dive) { f.dive = 1; sfx.dart(f.p); }
         b.copy(head); b.y -= 0.15;
         a.copy(b).sub(f.p);
-        const d = a.length(), sp = 5.6;
+        const d = a.length(), sp = 6.3;
         a.divideScalar(d);
         c.crossVectors(a, UP).normalize();
         const w = Math.min(1, d / 6) * 3.2;
@@ -144,8 +144,8 @@ export function buildFoes(scene, fx, head) {
       f.g.rotateZ(Math.cos(f.t * 0.7 + f.seed) * 0.25);
       if (f.rotor) f.rotor.rotation.x = Math.sin(f.t * 60) * 0.25;
       if (inT < 1) continue;
-      if (f.kind === 'heavy') trigger(f, dt, 5, () => [-0.18, 0, 0.18].forEach((s) => shoot(f.p, 3.5, s)));
-      else trigger(f, dt, 5.6, () => shoot(f.p, 3.8));
+      if (f.kind === 'heavy') trigger(f, dt, 4.2, () => [-0.18, 0, 0.18].forEach((s) => shoot(f.p, 4, s)));
+      else trigger(f, dt, 4.6, () => shoot(f.p, 4.3));
     }
   }
 
