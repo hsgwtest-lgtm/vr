@@ -1,0 +1,17 @@
+{
+  "name": "そらうち VR",
+  "short_name": "そらうち VR",
+  "description": "両手の銃で空のからくりを撃ち落とす360度シューティング",
+  "lang": "ja",
+  "id": "/vr/sorauchi/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#24495c",
+  "theme_color": "#24495c",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
