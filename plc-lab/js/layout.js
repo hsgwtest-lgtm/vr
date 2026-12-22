@@ -19,7 +19,9 @@ export const CURTAIN = { x0: 0.3, x1: 2.3, z: -0.3, y0: 0.32, n: 27, dy: 0.06 };
 export const DOOR = { x0: 2.4, x1: 3.3, z: -0.3 };
 export const WARN = { x0: 0.3, x1: 3.35, z0: -0.3, z1: 0.5 };                            // 床の減速エリア
 export const PANEL = { x: -0.12, z: -0.16, ry: 0.2 };
+export const DESK = { u: [-0.285, -0.175, -0.065, 0.045], r: 0.03, es: 0.272 };                    // 操作盤のボタンの並び：起動・停止・リセット・白、非常停止
 export const BOARD = { x: -4.3, z: 0.78, ry: Math.PI / 2, w: 1.96, h: 1.2, y: 1.42 };      // ラダー盤
+export const PEN = { x: 0.62, y: 0.86, z: 0.26, th: 58 * Math.PI / 180, u: [-0.19, -0.105, -0.02, 0.065], r: 0.024, es: 0.175 };      // ラダー盤の手元の箱（同じ並び）
 export const CABINET = { x: -4.95, z: -2.45, ry: 0.72 };
 export const HALL = { x0: -8.6, x1: 8.6, z0: -6.9, z1: 5.2, h: 5.4 };
 // 立つ所：[x, z, 向き]（向き0で奥を向く、正で左）

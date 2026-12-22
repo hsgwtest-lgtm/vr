@@ -1,12 +1,12 @@
 // 案内の声で読む文を、すべて集めて JSON で出す（build-voice.py が使う）
 import { readFileSync } from 'fs';
-import { LESSONS } from '../js/lessons.js';
+import { LESSONS, STOPPED, CHANGED, POWER } from '../js/lessons.js';
 
 /* 困ったときの一言：まちがったブロックへの答えと、hint の中に書いてある文 */
 export const hints = (s) => (s.hint?.texts || [...String(s.hint || '').matchAll(/'([^'\n]*[ぁ-んァ-ヶ][^'\n]*)'/g)].map((m) => m[1]));
 const T = new Set(), add = (s) => { if (s) T.add(s); };
 for (const L of LESSONS) { for (const s of L.steps) { add(s.say); add(s.do); hints(s).forEach(add); } add(L.end); }
-const lad = readFileSync(new URL('../js/ladder.js', import.meta.url), 'utf8'); for (const q of lad.matchAll(/this\.msg = '([^']+)'/g)) add(q[1]);
+[STOPPED, CHANGED, ...Object.values(POWER)].forEach(add);
 /* 画面の側で話す文 */
 const main = readFileSync(new URL('../js/main.js', import.meta.url), 'utf8'); for (const m of main.matchAll(/speak\(([^\n;]*?)\)(?:;| \})/g)) for (const q of m[1].matchAll(/'([^']+)'/g)) add(q[1]);
 export const texts = [...T];

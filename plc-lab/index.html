@@ -52,6 +52,7 @@
   #pad button { min-width: 62px; min-height: 48px; padding: 6px 12px; border: 0; border-radius: 24px; font-size: 15px; white-space: nowrap; color: #fff; box-shadow: 0 3px 0 rgba(12, 32, 26, .35); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   #pad button:active, #pad button[aria-pressed="true"] { transform: translateY(3px); box-shadow: none; }
   #pad .g { background: #17814a; } #pad .r { background: #b3231a; } #pad .y { background: #ffc81f; color: #17231e; } #pad .w { background: #fff; color: #17231e; outline: 1px solid #8d9a93; outline-offset: -1px; } #pad .e, #pad .e[aria-pressed="true"] { background: #c3271e; border: 3px solid #ffc81f; padding: 3px 9px; }
+  #pad [data-pb][aria-pressed="true"] { outline: 4px solid #17231e; outline-offset: 2px; }
   #pad .next { outline: 4px solid #0f63c9; outline-offset: 2px; animation: nx .7s infinite alternate ease-in-out; } @keyframes nx { to { outline-color: rgba(15, 99, 201, .25); } } @media (prefers-reduced-motion: reduce) { #pad .next { animation: none; } }
   .lesson .go, .lesson #note, .lesson #b-learn { display: none; } body:not(.lesson) #b-look { display: none; }
 

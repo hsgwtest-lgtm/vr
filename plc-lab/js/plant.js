@@ -236,7 +236,7 @@ export class Plant {
     if (go && !this.was.go) r.wait = 0.03;
     this.was.go = go;
     if (r.wait > 0) { r.wait -= dt; if (r.wait <= 0 && !r.busy) this.start(y('34') + 2 * y('35') + 4 * y('36'), D[200]); }
-    if (r.done) { r.doneT += dt; if (!go && r.doneT > 0.1) r.done = false; }
+    if (r.done && this.live) { r.doneT += dt; if (!go && r.doneT > 0.1) r.done = false; }      // PLCが止まっている間は、完了の返事を出したまま待つ
     /* 運転許可（Y33）と動力がそろったときだけ動く。減速（Y37）で1/4の速さ */
     const tv = pow && y('33') ? (y('37') ? 0.25 : 1) : 0; r.ov += clamp(tv - r.ov, -(pow ? 4 : 9) * dt, 2.5 * dt);
     const q0 = r.q;

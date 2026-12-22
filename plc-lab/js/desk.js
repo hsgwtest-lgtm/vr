@@ -1,14 +1,13 @@
 // 操作盤・手元の押しボタン箱・制御盤・アンドン
 import * as THREE from 'three';
 import { Kit, C, FONT, Screen, lathe, rr } from './kit.js';
-import { PANEL, BOARD, CABINET, CELL } from './layout.js';
+import { PANEL, DESK, PEN, BOARD, CABINET, CELL } from './layout.js';
 import { ALARM, IO } from './io.js';
 
 const D2R = Math.PI / 180, DT = 68.2 * D2R, UT = 15.9 * D2R;
-const U = [-0.285, -0.175, -0.065, 0.045], ME = { m: 'metal' }, BK = '#8d8a7d';
+const U = DESK.u, ME = { m: 'metal' }, BK = '#8d8a7d';
 const NAMES = ['起動 X0', '停止 X1', 'リセット X2', '白 X3'], LAMPS = ['緑 Y0', '赤 Y1', '黄 Y2', '白 Y3'];
 const LC = [['#30ff8a', '#0f4a2a'], ['#ff4b3a', '#4a1512'], ['#ffc61f', '#4f3d0c'], ['#fffbe9', '#5a584f']], CAP = ['#12984b', '#d32a1e', '#eab308', '#ece9dd'];
-const PEN = { x: 0.62, y: 0.86, z: 0.26, th: 58 * D2R, u: [-0.19, -0.105, -0.02, 0.065], es: 0.175 };        // ラダー盤の手元の箱
 
 export function deskStatic(k) {
   /* ---- 操作盤 ---- */
@@ -50,13 +49,15 @@ export class Desk {
     const G = (x, y, z, rx, ry, par) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.set(rx || 0, ry || 0, 0); (par || scene).add(g); return g; };
     const pan = this.pan = G(PANEL.x, 0, PANEL.z, 0, PANEL.ry), desk = G(0, 0.985, 0.125, -DT, 0, pan), up = G(0, 1.2275, -0.055, -UT, 0, pan), brd = G(BOARD.x, 0, BOARD.z, 0, BOARD.ry), pen = G(PEN.x, PEN.y, PEN.z, -PEN.th, 0, brd);
     scene.updateMatrixWorld(true);
+    /* 手前に立っている面：[逆行列, 横の半分, 縦の半分]。この面をねらっている間は、向こう側の物をつかまない */
+    this.faces = [[desk, 0.37, 0.15], [up, 0.38, 0.24], [pen, 0.25, 0.095]].map(([o, w, h]) => [o.matrixWorld.clone().invert(), w, h]); this.top = desk.getWorldPosition(new THREE.Vector3()); this.pen = pen.getWorldPosition(new THREE.Vector3()); this.v = new THREE.Vector3(); this.w = new THREE.Vector3();
     /* 押しボタン：[番号, 親, u, v, 面からの高さ, 半径] */
-    const B = []; U.forEach((u, i) => B.push({ id: i, par: desk, u, v: -0.008, z: 0.02, r: 0.03, c: CAP[i] })); PEN.u.forEach((u, i) => B.push({ id: i, par: pen, u, v: -0.004, z: 0.013, r: 0.024, c: CAP[i], pen: 1 })); B.push({ id: 'all', par: up, u: 0.272, v: 0.075, z: 0.02, r: 0.036, c: '#2f7be0' }); this.btn = B;
-    const cap = lathe([[0, 0], [1, 0], [1, 0.66], [0.86, 0.8], [0, 0.8]], 22), q = new Kit(); q.raw(cap, '#ffffff', 0, 0, 0, { rx: Math.PI / 2, m: 'tint' }); const g = q.geo(), t = new Float32Array(B.length * 3), col = new THREE.Color(); B.forEach((b, i) => { col.set(b.c).toArray(t, i * 3); b.press = 0; b.at = new THREE.Object3D(); b.at.position.set(b.u, b.v, b.z); b.par.add(b.at); b.at.updateWorldMatrix(true, false); b.h = b.r * 0.8; }); g.setAttribute('itint', new THREE.InstancedBufferAttribute(t, 3));
+    const B = []; U.forEach((u, i) => B.push({ id: i, par: desk, u, v: -0.008, z: 0.02, r: DESK.r, c: CAP[i] })); PEN.u.forEach((u, i) => B.push({ id: i, par: pen, u, v: -0.004, z: 0.013, r: PEN.r, c: CAP[i], pen: 1 })); B.push({ id: 'all', par: up, u: 0.272, v: 0.075, z: 0.02, r: 0.036, c: '#2f7be0' }); this.btn = B;
+    const cap = lathe([[0, 0], [1, 0], [1, 0.66], [0.86, 0.8], [0, 0.8]], 22), q = new Kit(); q.raw(cap, '#ffffff', 0, 0, 0, { rx: Math.PI / 2, m: 'tint' }); const g = q.geo(), t = new Float32Array(B.length * 3), col = new THREE.Color(); B.forEach((b, i) => { col.set(b.c).toArray(t, i * 3); b.press = 0; b.at = new THREE.Object3D(); b.at.position.set(b.u, b.v, b.z); b.par.add(b.at); b.at.updateWorldMatrix(true, false); b.inv = b.at.matrixWorld.clone().invert(); b.h = b.r * 0.8; }); g.setAttribute('itint', new THREE.InstancedBufferAttribute(t, 3));
     this.caps = new THREE.InstancedMesh(g, inst, B.length); this.caps.frustumCulled = false; scene.add(this.caps); shadow.add(this.caps);
     /* 非常停止：押すと沈んで止まり、つかんで回すと戻る */
     const e = new Kit(); e.raw(lathe([[0, 0], [0.018, 0], [0.018, 0.022], [0.042, 0.027], [0.044, 0.038], [0.036, 0.05], [0.014, 0.055], [0, 0.055]], 24), '#d01e14', 0, 0, 0, { rx: Math.PI / 2, m: 'paint' }); for (let i = 0; i < 3; i++) { const a = i * 2.094; e.box(0.016, 0.004, 0.002, Math.cos(a) * 0.026, Math.sin(a) * 0.026, 0.0525, '#ffffff', { c: 0, rz: a + 1.57 }); }
-    this.es = [{ par: desk, u: 0.272, v: 0.012, z: 0.014, s: 1 }, { par: pen, u: PEN.es, v: 0.012, z: 0.01, s: 0.82 }]; this.es.forEach((s) => { s.at = new THREE.Object3D(); s.at.position.set(s.u, s.v, s.z); s.par.add(s.at); s.at.updateWorldMatrix(true, false); s.r = 0.045 * s.s; s.h = 0.055 * s.s; }); this.esm = new THREE.InstancedMesh(e.geo(), mat, 2); this.esm.frustumCulled = false; scene.add(this.esm); shadow.add(this.esm);
+    this.es = [{ par: desk, u: DESK.es, v: 0.012, z: 0.014, s: 1 }, { par: pen, u: PEN.es, v: 0.012, z: 0.01, s: 0.82 }]; this.es.forEach((s) => { s.at = new THREE.Object3D(); s.at.position.set(s.u, s.v, s.z); s.par.add(s.at); s.at.updateWorldMatrix(true, false); s.inv = s.at.matrixWorld.clone().invert(); s.r = 0.045 * s.s; s.h = 0.055 * s.s; }); this.esm = new THREE.InstancedMesh(e.geo(), mat, 2); this.esm.frustumCulled = false; scene.add(this.esm); shadow.add(this.esm);
     const s = new Kit(); s.cyl(0.027, 0.014, 0, 0, 0.007, C.black, { ax: 'z' }); s.box(0.015, 0.056, 0.022, 0, 0, 0.024, C.black, { c: 0.004 }); s.box(0.004, 0.022, 0.002, 0, 0.015, 0.036, C.white, { c: 0 }); this.sel = s.mesh(mat); this.sel.position.set(0.152, -0.008, 0.02); desk.add(this.sel);
     /* 表示灯 */
     this.lamp = []; U.forEach((u, i) => this.lamp.push([dots.in(desk, [u, 0.078, 0.02], [0.04, 0.016, 0.04], LC[i][0], LC[i][1], [Math.PI / 2, 0, 0]), new THREE.Vector3(u, 0.078, 0.03).applyMatrix4(desk.matrixWorld), LC[i][0], i])); PEN.u.forEach((u, i) => this.lamp.push([dots.in(pen, [u, 0.052, 0.012], [0.026, 0.01, 0.026], LC[i][0], LC[i][1], [Math.PI / 2, 0, 0]), new THREE.Vector3(u, 0.052, 0.018).applyMatrix4(pen.matrixWorld), LC[i][0], i]));
@@ -68,6 +69,8 @@ export class Desk {
     this.hmi = new Screen(0.49, 0.3, 980, 600, (c, w, h) => this.drawHmi(c, w, h)); this.hmi.m.position.set(-0.083, 0.002, 0.0148); up.add(this.hmi.m); this.andon = new Screen(2.56, 0.68, 1152, 306, (c, w, h) => this.drawAndon(c, w, h)); this.andon.m.position.set(-1.25, 2.62, -2.45); this.andon.m.rotation.x = 0.1; scene.add(this.andon.m);
     this.o = new THREE.Object3D(); this.m4 = new THREE.Matrix4(); this.esT = 0; this.selT = 0;
   }
+  /* 手 h が、操作盤か手元の箱に向いている（または、手がその面にふれている）か */
+  faceAt(h) { return this.faces.some(([m, w, k]) => { const t = this.v.copy(h.tip).applyMatrix4(m); if (!h.flat && Math.abs(t.x) < w + 0.03 && Math.abs(t.y) < k + 0.03 && t.z < 0.035 && t.z > -0.09) return true; const p = this.v.copy(h.org).applyMatrix4(m), d = this.w.copy(h.dir).transformDirection(m); if (p.z < 0 || d.z > -0.05) return false; const s = -p.z / d.z; return Math.abs(p.x + d.x * s) < w && Math.abs(p.y + d.y * s) < k; }); }
   /* いまの状態を言葉にする */
   state(g) {
     const s = g.sim, P = s.plant, L = g.lesson && !g.lesson.L.main, code = s.word('D2'), al = s.on('M90') && ALARM[code];
@@ -75,7 +78,7 @@ export class Desk {
     if (al && !L) { const now = why || code, m = ALARM[now]; return { k: 'bad', head: `異常 ${now}　${m[0]}`, text: now === 21 && P.rb.err ? P.rb.err : m[1], step: left ? 0 : 1, fix: how, code: now }; }      // 別の原因が残っていれば、そちらを先に知らせる
     if (!P.k) return { k: 'bad', head: `安全停止　${ALARM[why || 33][0]}`, text: '動力を切っています', step: why ? 0 : 1, fix: how, code: 0 };
     if (!P.sel && !L) return { k: 'man', head: '手動', text: '白ボタンを押す間、ベルトが動きます' };
-    if (L) { const m = g.lesson.state !== 'end' && g.ui.meter, on = m && s.on(m), v = !m ? null : m[0] === 'C' ? [`回数 ${m}`, `${s.word(m)}／${g.ui.cnt ? g.ui.cnt.split('/')[1] : ''}`.replace(/／$/, ''), 1] : m[0] === 'D' ? [`数の箱 ${m}`, String(s.word(m)), 1] : [`${IO[m]} ${m}`, on ? 'ON' : 'OFF', on]; return { k: P.v > 0.01 || on ? 'run' : 'idle', head: `学習 ${g.lesson.L.id}　${g.lesson.L.title}`, text: P.v > 0.01 ? 'コンベア 運転中' : 'コンベア 停止中', met: v }; }      // meter：いま見てほしい信号や数を、大きく出す
+    if (L) { const m = g.lesson.state !== 'end' && g.ui.meter, on = m && s.on(m), v = !m ? null : m[0] === 'C' ? [`回数 ${m}`, `${s.word(m)}／${g.ui.cnt ? g.ui.cnt.split('/')[1] : ''}`.replace(/／$/, ''), 1] : m[0] === 'D' ? [`数の箱 ${m}`, String(s.word(m)), 1] : [`${IO[m]} ${m}`, on ? 'ON' : 'OFF', on]; return { k: P.v > 0.01 || on ? 'run' : 'idle', head: `学習 ${g.lesson.L.id}　${g.lesson.L.title}`, text: !s.plc.run ? 'PLC 停止中' : P.v > 0.01 ? 'コンベア 運転中' : 'コンベア 停止中', met: v }; }      // meter：いま見てほしい信号や数を、大きく出す
     if (s.on('M2')) return { k: 'run', head: s.on('Y37') ? '運転中（減速）' : '自動運転中', text: s.on('Y37') ? '近くに人がいます' : '' };
     if (s.on('M1')) return { k: 'warn', head: '起動予告', text: 'まもなく動きます' };
     return { k: 'idle', head: '停止中', text: '緑の起動ボタンで動きます' };

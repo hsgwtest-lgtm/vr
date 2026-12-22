@@ -20,7 +20,7 @@ export class Sim {
     if (run) { this.run(300); this.press('X0'); this.run(24000); this.plant.ev.length = 0; }
   }
   step() {
-    this.plc.scan(this.plant.X, DT); this.plant.step(DT / 1000, this.plc.out, this.plc.m.D); this.ms += DT;
+    this.plc.scan(this.plant.X, DT); this.plant.live = this.plc.run; this.plant.step(DT / 1000, this.plc.out, this.plc.m.D); this.ms += DT;
     if (this.onstep) this.onstep(this);
   }
   advance(dt) { this.acc = Math.min(this.acc + dt * 1000 * this.rate, 60); let n = 0; while (this.acc >= DT) { this.step(); this.acc -= DT; n++; } return n; }

@@ -41,7 +41,7 @@ export function boardStatic(k) {
   for (const q of [-1, 1]) { k.box(0.06, y - 0.5, 0.06, q * (W / 2 - 0.02), (y - 0.5) / 2 + 0.06, -0.01, C.alu, { m: 'metal' }); k.box(0.07, 0.06, 0.62, q * (W / 2 - 0.02), 0.1, 0.08, C.alu, { m: 'metal' }); for (const z of [-0.18, 0.34]) k.cyl(0.045, 0.035, q * (W / 2 - 0.02), 0.045, z, C.black, { ax: 'x', m: 'rubber' }); }
   k.box(W + 0.06, 0.03, 0.34, 0, 0.76, 0.2, C.wood, { m: 'matte', c: 0.006 }); k.box(W + 0.06, 0.05, 0.02, 0, 0.775, 0.37, C.wood, { m: 'matte', c: 0.004 }); for (let i = 0; i < 4; i++) { k.push(-0.74 + i * 0.215, 0.805, 0.22, -0.75); k.box(0.195, 0.135, 0.02, 0, 0, -0.03, C.graph, { c: 0.004 }); k.box(0.195, 0.014, 0.05, 0, -0.066, -0.01, C.graph, { c: 0.003 }); k.pop(); }
   k.label(0.3, 0.05, -0.42, 0.766, 0.3815, 'ブロック置き場', { dpm: 700, under: C.wood }); k.label(0.28, 0.05, 0.62, 0.766, 0.3815, '手元のボタン', { dpm: 700, under: C.wood });
-  k.box(0.1, 0.34, 0.06, W / 2 + 0.115, y + 0.12, 0, C.graph, { c: 0.01, m: 'paint' }); k.label(0.16, 0.07, W / 2 + 0.115, y + 0.36, 0.034, 'PLCへ\n書き込み', { dpm: 900, line: C.red }); k.pop();
+  k.box(0.186, 0.86, 0.03, W / 2 + 0.153, y + 0.13, 0.004, C.beige, { c: 0.006, m: 'paint' }); k.box(0.1, 0.34, 0.06, W / 2 + 0.115, y + 0.12, 0, C.graph, { c: 0.01, m: 'paint' }); k.label(0.166, 0.06, W / 2 + 0.153, y + 0.5, 0.0195, '▲ PLC停止', { dpm: 900, line: C.red, under: C.beige }); k.label(0.166, 0.09, W / 2 + 0.153, y - 0.22, 0.0195, '▼ PLCへ\n書き込み', { dpm: 900, line: C.green, under: C.beige }); k.pop();
 }
 
 export class BoardView {
@@ -50,7 +50,9 @@ export class BoardView {
     this.scr = new Screen(W, H, Math.round(W * PX), Math.round(H * PX), (c, w, h) => this.print(c, w, h), { alpha: true }); this.scr.m.position.set(0, BOARD.y, 0.0345); this.scr.m.renderOrder = 2; this.g.add(this.scr.m);
     const N = 260; this.wire = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), N); this.wire.count = 0; this.wire.frustumCulled = false; for (let i = 0; i < N; i++) this.wire.setColorAt(i, new THREE.Color(0, 0, 0)); this.g.add(this.wire);
     this.blocks = Array.from({ length: 4 }, (_, i) => { const m = new THREE.Mesh(blockGeo('a X0', IO.X0), mat); m.visible = false; this.g.add(m); shadow.add(m); return { m, i, held: null, p: new THREE.Vector3(), q: new THREE.Quaternion() }; });
-    const k = new Kit(); k.cyl(0.03, 0.09, 0, 0, 0, C.steel, { ax: 'x', m: 'metal' }); k.box(0.024, 0.25, 0.024, 0, 0.125, 0, C.steel, { m: 'metal' }); k.rev([[0, 0], [0.026, 0.008], [0.036, 0.034], [0.026, 0.06], [0, 0.068]], 0, 0.23, 0, C.red, { m: 'paint' }); this.lever = k.mesh(mat); this.lever.position.set(W / 2 + 0.115, BOARD.y + 0.12, 0.05); this.g.add(this.lever); shadow.add(this.lever); this.la = 0; this.pull = 0;
+    const k = new Kit(); k.cyl(0.03, 0.09, 0, 0, 0, C.steel, { ax: 'x', m: 'metal' }); k.box(0.024, 0.25, 0.024, 0, 0.125, 0, C.steel, { m: 'metal' }); k.rev([[0, 0], [0.026, 0.008], [0.036, 0.034], [0.026, 0.06], [0, 0.068]], 0, 0.23, 0, C.red, { m: 'paint' }); this.lever = k.mesh(mat); this.lever.position.set(W / 2 + 0.115, BOARD.y + 0.12, 0.05); this.g.add(this.lever); shadow.add(this.lever); this.la = 1; this.pull = null; this.edit = 0; this.editT = 0;
+    /* 南京錠：盤を見るだけのときは、レバーを動かせない */
+    const n = new Kit(), am = { m: 'metal', c: 0.004 }; n.box(0.062, 0.05, 0.024, 0, 0, 0, C.amber, am); n.cyl(0.007, 0.004, 0, -0.002, 0.013, C.black, { ax: 'z', seg: 10 }); n.pipe([[-0.019, 0.02, 0], [-0.019, 0.05, 0], [-0.01, 0.063, 0], [0.01, 0.063, 0], [0.019, 0.05, 0], [0.019, 0.02, 0]], 0.0055, C.steel, { m: 'metal' }); n.label(0.13, 0.05, 0, -0.055, 0.012, '学習で使います', { dpm: 1000, line: C.amber }); this.lock = n.mesh(mat); this.lock.position.set(W / 2 + 0.115, BOARD.y - 0.02, 0.045); this.g.add(this.lock); shadow.add(this.lock);
     /* 記号を指さしたときに出る、説明の札 */
     this.tipS = new Screen(0.88, 0.2, 1320, 300, (c, w, h) => this.printTip(c, w, h), { alpha: true }); const t = this.tipM = this.tipS.m; t.visible = false; t.renderOrder = 26; t.material.depthTest = false; this.g.add(t); this.tip = null; this.tipT = 0; this.near = null; this.nearT = 0; this.o1 = new THREE.Vector3(); this.d1 = new THREE.Vector3(); this.m1 = new THREE.Matrix4();
     this.ver = -1; this.card = ''; this.parts = []; this.sock = []; this.items = []; this.o = new THREE.Object3D(); this.col = new THREE.Color(); this.tq = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.75, 0, 0)); this.iq = new THREE.Quaternion(); this.v = new THREE.Vector3();
@@ -72,6 +74,8 @@ export class BoardView {
     const m = this.tipM, t = this.tip; m.visible = !!t && !this.flat; if (!m.visible) return; const lim = W / 2 - 0.44, low = t.up || t.y < -0.2; m.position.set(Math.max(-lim, Math.min(lim, t.x)), BOARD.y + t.y + (t.up ? 0.215 : low ? 0.195 : -0.195), Math.max(0.11, t.z + 0.05));
   }
   show(q, stay = 0.5) { const b = this.b, [a, c] = explain(q.q, (d) => cm(d, b.mode === 'watch', b.names)); this.tip = { ...q, a, c }; this.tipT = stay; this.tipS.want(`${a}|${c}`); return this.tip; }
+  /* 記号の説明ではない、ひとことの知らせ */
+  note(a, c, stay = 4, x = 0) { this.tip = { key: 'note', q: null, x, y: 0, z: 0, a, c }; this.tipT = stay; this.tipS.want(`${a}|${c}`); }
   printTip(c, w, h) { const t = this.tip; if (!t) return; c.clearRect(0, 0, w, h); c.fillStyle = '#fbfaf3'; rr(c, 6, 6, w - 12, h - 12, 26); c.fill(); c.lineWidth = 9; c.strokeStyle = '#ffd23d'; c.stroke(); text(c, t.a, w / 2, h * 0.34, 72, C.ink, w - 70); text(c, t.c, w / 2, h * 0.7, 54, '#2b5c86', w - 70); }
   home(i, out) { return out.set(-0.74 + i * 0.215, 0.815, 0.232); }
   /* 差しこみ口 s の位置（盤の座標） */
@@ -80,6 +84,8 @@ export class BoardView {
     const R = b.rungs, cols = b.prog.cols, used = Math.max(1, ...R.map((r) => Math.max(...r.rows.map((w) => { let m = 0; w.cells.forEach((c, i) => { if (c && c.t !== 'H') m = i + 1; }); w.v.forEach((v, i) => { if (v && i < cols) m = Math.max(m, i); }); return m; })))), n = Math.max(2, used), cw = Math.min(0.46, (X1 - X0 - CO) / n), xc = X1 - CO, cx = (c) => (c >= cols ? xc : X0 + Math.min(c, n) * cw);
     const total = R.reduce((s, r) => s + r.rows.length * RH + (r.note ? NH : 0.012), 0); const cap = this.cap = b.room && total <= 0.9 ? CARD : 0; let Y = cap ? Math.min(H / 2 - 0.11 - cap, total / 2 - 0.035 - cap / 2) : Math.min(H / 2 - 0.15, total / 2 - 0.02); this.items = []; this.sock = []; const P = this.parts = [], th = 0.0075;
     const wire = (xa, ya, xb, yb, i, f) => P.push({ x: (xa + xb) / 2, y: (ya + yb) / 2, w: Math.abs(xb - xa) + (ya === yb ? 0.001 : th), h: Math.abs(yb - ya) + th, i, f, k: 0 });
+    /* 差しこみ口：通電すると、ブロックのまわりの枠が光る */
+    const frame = (x, y, i, f) => { for (const q of [-1, 1]) { P.push({ x, y: y + q * 0.07, w: 0.205, h: 0.011, i, f, k: 1, b: 1 }); P.push({ x: x + q * 0.097, y, w: 0.011, h: 0.14, i, f, k: 1, b: 1 }); } };
     R.forEach((r, i) => {
       if (r.note) { this.items.push({ note: r.note, n: (b.mode === 'watch' ? b.first : 0) + i + 1, y: Y + 0.012 }); Y -= NH; } else Y -= 0.012; const y0 = Y - RH / 2 + 0.03;
       r.rows.forEach((w, y) => {
@@ -87,12 +93,12 @@ export class BoardView {
         w.cells.forEach((c, x) => {
           if (!c || x >= n && x !== end) return; const a = cx(x), e = x >= n ? xc : cx(x + 1), id = y * cols + x, sock = b.sockets.findIndex((s) => s.i === i && s.y === y && s.x === x && s.c); if (x >= n) { wire(a, yy, e, yy, i, (q) => q.inp[id]); return; }
           const m = (a + e) / 2; if (c.t === 'H') { wire(a, yy, e, yy, i, (q) => q.inp[id]); return; } const g = sock >= 0 ? 0.095 : CMP[c.t] ? 0.085 : 0.02; wire(a, yy, m - g, yy, i, (q) => q.inp[id]); wire(m + g, yy, e, yy, i, (q) => q.outp[id]);
-          if (sock >= 0) { this.sock[sock] = { X: m, Y: yy }; this.items.push({ sock: 1, s: sock, x: m, y: yy }); P.push({ x: m, y: yy - 0.072, w: 0.15, h: 0.009, i, f: (q) => q.on[id], k: 1 }); } else { this.items.push({ c, x: m, y: yy, w: e - a }); P.push({ x: m, y: yy, w: CMP[c.t] ? 0.165 : 0.034, h: 0.05, i, f: (q) => q.on[id], k: 1 }); }
+          if (sock >= 0) { this.sock[sock] = { X: m, Y: yy }; this.items.push({ sock: 1, s: sock, x: m, y: yy }); frame(m, yy, i, (q) => q.on[id]); } else { this.items.push({ c, x: m, y: yy, w: e - a }); P.push({ x: m, y: yy, w: CMP[c.t] ? 0.165 : 0.034, h: 0.05, i, f: (q) => q.on[id], k: 1 }); }
         });
         w.v.forEach((v, c) => { if (v && y) wire(cx(c), yy + RH, cx(c), yy, i, (q) => { for (const L of q.links[c]) if (y > L[0] && y <= L[1]) return L[2]; return 0; }); });
         if (w.out) {
           const m = (xc + X1) / 2, f = (q) => { const o = q.outs.find((u) => u.y === y); return o ? o.on : 0; }, sock = b.sockets.findIndex((s) => s.i === i && s.y === y && !s.c), box = !['OUT', 'Q'].includes(w.out.op), g = sock >= 0 ? 0.095 : box ? 0.15 : 0.062; wire(xc, yy, m - g, yy, i, f); wire(m + g, yy, X1, yy, i, f);
-          if (sock >= 0) { this.sock[sock] = { X: m, Y: yy }; this.items.push({ sock: 1, s: sock, x: m, y: yy, coil: 1 }); P.push({ x: m, y: yy - 0.072, w: 0.15, h: 0.009, i, f, k: 1 }); } else { this.items.push({ o: w.out, x: m, y: yy, box }); P.push({ x: m, y: yy, w: box ? 0.29 : 0.1, h: box ? 0.07 : 0.062, i, f, k: 1 }); }
+          if (sock >= 0) { this.sock[sock] = { X: m, Y: yy }; this.items.push({ sock: 1, s: sock, x: m, y: yy, coil: 1 }); frame(m, yy, i, f); P.push({ x: m, y: yy - 0.088, w: 0.16, h: 0.012, sk: sock, i, k: 2 }); } else { this.items.push({ o: w.out, x: m, y: yy, box }); P.push({ x: m, y: yy, w: box ? 0.29 : 0.1, h: box ? 0.07 : 0.062, i, f, k: 1 }); }
           const d = w.out.op === 'OUT' && w.out.a && dev(w.out.a[0]); if (d && /^(T|C)$/.test(d.k)) P.push({ x: m, y: yy - 0.05, w: 0.14, h: 0.011, bar: d, set: dev(w.out.k), i, k: 2 });
         }
       });
@@ -101,9 +107,11 @@ export class BoardView {
     this.wire.count = P.length; P.forEach((p, i) => { this.o.position.set(p.x, BOARD.y + p.y, p.k ? 0.029 : 0.031); this.o.scale.set(p.w, p.h, 0.004); this.o.updateMatrix(); this.wire.setMatrixAt(i, this.o.matrix); p.v = -1; }); this.wire.instanceMatrix.needsUpdate = true;
   }
   print(c, w, h) {
-    const b = this.b, X = (x) => (x + W / 2) * PX, Y = (y) => (H / 2 - y) * PX; const watch = b.mode === 'watch', rest = b.mode === 'rest', u = this.ui, here = !watch && !rest && u && u.do && u.at === 'board', ok = here && u.state === 'ok', hint = here && !ok && u.hint, head = rest ? b.note : watch ? (b.pages[b.page]?.head || '回路はありません') : ok ? '✓ できました' : hint ? `！ ${hint}` : here ? u.do : 'ブロックを差して、回路をつくる'; c.clearRect(0, 0, w, h); c.fillStyle = ok ? '#1e8a55' : hint ? '#a3480f' : '#1f6a53'; c.fillRect(0, 0, w, 74); text(c, watch ? 'いま動いているラダー' : 'ラダー盤', 30, 38, 40, '#ffe9a8', 460, 'left'); text(c, head, watch ? 520 : 250, 38, 38, '#fff', watch ? w - 900 : w - 280, 'left');
+    const b = this.b, X = (x) => (x + W / 2) * PX, Y = (y) => (H / 2 - y) * PX; const watch = b.mode === 'watch', rest = b.mode === 'rest', u = this.ui, here = !watch && !rest && u && u.do && u.at === 'board', ok = here && u.state === 'ok', hint = here && !ok && u.hint, head = rest ? b.note : watch ? (b.pages[b.page]?.head || '回路はありません') : ok ? '✓ できました' : hint ? `！ ${hint}` : here ? u.do : b.on ? 'いま動いている回路' : 'ブロックを差して、回路をつくる'; c.clearRect(0, 0, w, h); c.fillStyle = ok ? '#1e8a55' : hint ? '#a3480f' : '#1f6a53'; c.fillRect(0, 0, w, 74); text(c, watch ? 'いま動いているラダー' : 'ラダー盤', 30, 38, 40, '#ffe9a8', 460, 'left'); text(c, head, watch ? 520 : 250, 38, 38, '#fff', watch ? w - 900 : w - (rest ? 280 : 560), 'left');
+    if (!watch && !rest) { const [t, f, g] = !b.on ? ['■ PLC停止中', '#fbfaf3', '#c3271e'] : this.editT > 0 ? ['✓ 反映しました', '#ffd23d', C.ink] : ['● PLC動作中', '#fbfaf3', '#12703c']; c.fillStyle = f; rr(c, w - 288, 8, 274, 58, 12); c.fill(); text(c, t, w - 151, 39, 33, g, 254); }      // 盤とPLCの関係を、いつも出しておく
     if (watch && b.pages.length > 1) { for (const [q, t] of [[0, '◀ 前'], [1, '次 ▶']]) { c.fillStyle = '#f6c61d'; rr(c, w - 330 + q * 165, 8, 150, 58, 10); c.fill(); text(c, t, w - 255 + q * 165, 38, 32, C.ink, 140); } text(c, `${b.page + 1}/${b.pages.length}`, w - 400, 38, 30, '#dff0e8', 100); }
     const cap = Math.round(this.cap * PX); c.strokeStyle = '#f2efe2'; c.lineWidth = 9; c.beginPath(); c.moveTo(X(X0) - 4, 96 + cap); c.lineTo(X(X0) - 4, h - 22); c.moveTo(X(X1) + 4, 96 + cap); c.lineTo(X(X1) + 4, h - 22); c.stroke(); if (cap && b.card) this.printCard(c, X(X0) - 8, 88, X(X1) - X(X0) + 16, cap - 12, WORD[b.card]); const cr = '#f7f4e6', su = '#9fc6b6';
+    if (b.more) text(c, `＋ この盤に出していない回路：${b.more}`, X(X0) + 14, h - 36, 27, '#ffe9a8', X(X1) - X(X0) - 28, 'left');
     for (const q of this.items) {
       const x = X(q.x || 0), y = Y(q.y);
       if (q.note) { text(c, `${q.n}`, X(X0) + 14, y + 4, 24, '#ffe9a8', 60, 'left'); text(c, q.note, X(X0) + 62, y + 4, 26, su, w - 260, 'left'); }
@@ -124,15 +132,16 @@ export class BoardView {
     const tx = x + 214 + 390, tw = w - 214 - 420; text(c, q.name, tx, y + h * 0.31, 50, C.deep, tw, 'left'); text(c, q.text, tx, y + h * 0.71, 42, C.ink, tw, 'left');
   }
   sync(g, dt, held) {
-    const b = this.b = g.board; this.ui = g.ui; const dk = [g.ui.do, g.ui.state, g.ui.hint].join('|'); if (this.dk !== dk) { this.dk = dk; this.scr.dirty = true; } if (b.card !== this.card) { this.card = b.card; this.scr.dirty = true; } if (b.ver !== this.ver) { this.ver = b.ver; this.layout(b); this.scr.dirty = true; this.tip = null; this.blocks.forEach((q, i) => { const B = b.blocks[i]; q.m.visible = !!B; q.held = null; if (B) { q.m.geometry = blockGeo(B.id, cm(B.d, false, b.names)); if (B.at >= 0) { this.at(B.at, q.p); q.q.identity(); } else { this.home(i, q.p); q.q.copy(this.tq); } } }); }
+    const b = this.b = g.board; this.ui = g.ui; if (b.edit !== this.edit) { this.edit = b.edit; this.editT = 1.6; } this.editT -= dt; const dk = [g.ui.do, g.ui.state, g.ui.hint, b.on, this.editT > 0].join('|'); if (this.dk !== dk) { this.dk = dk; this.scr.dirty = true; } if (b.card !== this.card) { this.card = b.card; this.scr.dirty = true; } if (b.ver !== this.ver) { this.ver = b.ver; this.layout(b); this.scr.dirty = true; this.tip = null; this.pull = null; this.editT = 0; this.blocks.forEach((q, i) => { const B = b.blocks[i]; q.m.visible = !!B; q.held = null; if (B) { q.m.geometry = blockGeo(B.id, cm(B.d, false, b.names)); if (B.at >= 0) { this.at(B.at, q.p); q.q.identity(); } else { this.home(i, q.p); q.q.copy(this.tq); } } }); }
     /* 通電 */
     let ch = false; const plc = g.sim.plc, lv = b.rungs.map((r, i) => b.live(i)); this.parts.forEach((p, i) => {
-      const q = lv[p.i]; if (p.k === 2) { const on = q ? Math.min(1, plc.rd(p.bar) / Math.max(1, plc.rd(p.set))) : 0, s = Math.max(0.02, on); if (Math.abs(s - (p.s || 0)) > 0.01) { p.s = s; this.o.position.set(p.x - p.w * (1 - s) / 2, BOARD.y + p.y, 0.03); this.o.scale.set(p.w * s, p.h, 0.004); this.o.updateMatrix(); this.wire.setMatrixAt(i, this.o.matrix); this.wire.instanceMatrix.needsUpdate = true; this.wire.setColorAt(i, this.col.setRGB(1, 0.75, 0.1)); ch = true; } return; }
-      const v = q ? (p.f(q) ? 1 : 0) : 0; if (v === p.v) return; p.v = v; ch = true; this.wire.setColorAt(i, p.k ? (v ? this.col.setRGB(0.02, 0.5, 0.62) : this.col.setRGB(0.015, 0.062, 0.048)) : v ? this.col.setRGB(0.15, 0.95, 1.0) : this.col.setRGB(0.16, 0.24, 0.21));
+      const q = lv[p.i]; if (p.k === 2) { const B = p.sk != null ? b.blocks[b.sockets[p.sk]?.has] : null, d = p.sk == null ? p.bar : B && B.op === 'OUT' && /^[TC]/.test(B.d) ? dev(B.d) : null, on = q && d ? Math.min(1, plc.rd(d) / Math.max(1, plc.rd(p.set || dev(B.k)))) : 0, s = d ? Math.max(0.02, on) : 0; if (p.s == null || Math.abs(s - p.s) > 0.01) { p.s = s; this.o.position.set(p.x - p.w * (1 - s) / 2, BOARD.y + p.y, 0.03); this.o.scale.set(p.w * s, d ? p.h : 0, 0.004); this.o.updateMatrix(); this.wire.setMatrixAt(i, this.o.matrix); this.wire.instanceMatrix.needsUpdate = true; this.wire.setColorAt(i, this.col.setRGB(1, 0.75, 0.1)); ch = true; } return; }
+      const v = q ? (p.f(q) ? 1 : 0) : 0; if (v === p.v) return; p.v = v; ch = true; this.wire.setColorAt(i, p.k && !(p.b && v) ? (v ? this.col.setRGB(0.02, 0.5, 0.62) : this.col.setRGB(0.015, 0.062, 0.048)) : v ? this.col.setRGB(0.15, 0.95, 1.0) : this.col.setRGB(0.16, 0.24, 0.21));
     }); if (ch) this.wire.instanceColor.needsUpdate = true;
     /* ブロック：差した所か、置き場へ、すっと動く */
     const e = 1 - Math.exp(-dt * 16); this.blocks.forEach((q, i) => { const B = b.blocks[i]; if (!B) return; if (!q.held) { if (B.at >= 0) { this.at(B.at, this.v); q.q.slerp(this.iq.identity(), e); } else { this.home(i, this.v); q.q.slerp(this.tq, e); } q.p.lerp(this.v, e); } q.m.position.copy(q.p); q.m.quaternion.copy(q.q); });
-    if (!this.grip) this.la += (this.pull - this.la) * (1 - Math.exp(-dt * 10)); if (this.pull && this.la > 0.96) { this.pull = 0; this.fire = 1; } this.lever.rotation.x = 0.25 + this.la * 1.75;
+    /* レバー：下がっていれば、PLCは盤のとおりに動いている。上がっていれば、止まっている。盤を使わないときは、下がったまま動かない */
+    this.lock.visible = b.mode !== 'build'; if (!this.grip) this.la += ((this.pull ?? (b.mode !== 'build' || b.on ? 1 : 0)) - this.la) * (1 - Math.exp(-dt * 10)); if (this.pull != null && Math.abs(this.la - this.pull) < 0.04) { this.pull = null; this.fire = 1; } this.lever.rotation.x = 0.25 + this.la * 1.75;
   }
 }
 export { W as BW, H as BH, BLK };
