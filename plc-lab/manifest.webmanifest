@@ -1,0 +1,17 @@
+{
+  "name": "PLC実験室 VR",
+  "short_name": "PLC実験室 VR",
+  "description": "実寸の工場に入り、動くラインに手を出しながら、PLCとラダーを体で学ぶVR",
+  "lang": "ja",
+  "id": "/vr/plc-lab/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1f6a53",
+  "theme_color": "#1f6a53",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

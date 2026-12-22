@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PLC実験室 VR</title>
+<meta name="description" content="実寸の工場に入り、動くラインに手を出しながら、PLCとラダーを体で学ぶVR。Meta Quest 2 のブラウザで動きます。">
+<meta name="theme-color" content="#1f6a53">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PLC実験室 VR">
+<style>
+  @font-face { font-family: "Kosugi Maru"; src: url(fonts/kosugi-maru-400.woff2) format("woff2"); font-display: swap; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #b7c4bb; color: #17231e; font-family: "Kosugi Maru", "Hiragino Maru Gothic ProN", "Noto Sans JP", system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+  body { display: flex; flex-direction: column; }
+  button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 4px solid #ffd23d; outline-offset: 2px; }
+  #view { flex: 1 1 0; min-width: 0; min-height: 0; position: relative; overflow: hidden; }
+  #view canvas { display: block; touch-action: none; }
+  .plate { background: #f7f6f0; border-radius: 8px; box-shadow: 0 2px 6px rgba(12, 32, 26, .28); }
+  header { position: fixed; z-index: 2; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); right: 12px; display: flex; gap: 10px; align-items: flex-start; pointer-events: none; }
+  h1 { margin: 0; padding: 10px 16px; font-size: 20px; line-height: 1.3; font-weight: 400; white-space: nowrap; }
+  #state { margin: 0; padding: 10px 14px; border-radius: 8px; font-size: 16px; line-height: 1.4; color: #fff; background: #17814a; }
+  #state.bad { background: #b3231a; } #state.idle, #state.warn { background: #7d5c0a; } #state.man { background: #3f5a66; }
+
+  #side { flex: none; background: #f7f6f0; }
+  #tools { position: fixed; z-index: 2; right: max(12px, env(safe-area-inset-right)); top: calc(max(12px, env(safe-area-inset-top)) + 58px); display: grid; gap: 8px; }
+  #tools button { min-height: 48px; padding: 8px 14px; border: 0; font-size: 16px; text-align: center; white-space: nowrap; }
+  #tools button[aria-pressed="true"] { background: #0f63c9; color: #fff; }
+  #b-learn { background: #ffd23d !important; }
+
+  #card { padding: 12px 16px 4px; }
+  #card .top { display: flex; gap: 8px; align-items: center; } #c-t { flex: 1; font-size: 17px; line-height: 1.3; color: #1f6a53; } #c-n { font-size: 16px; white-space: nowrap; }
+  #card button { min-height: 44px; padding: 6px 12px; border: 1px solid #b9c9bf; border-radius: 8px; background: #fff; font-size: 15px; white-space: nowrap; }
+  #c-say { margin: 8px 0 10px; font-size: 16px; line-height: 1.65; } #c-do { margin: 0; padding: 10px 12px; border-radius: 8px; background: #ffd23d; font-size: 18px; line-height: 1.45; } #c-do.ok { background: #1e8a55; color: #fff; }
+  #c-hint { margin: 8px 0 0; font-size: 15px; line-height: 1.6; color: #8a2f0b; } #c-hint:empty { display: none; }
+  #c-blocks { display: flex; gap: 6px; margin-top: 10px; }
+  #c-blocks button { flex: 1 1 0; min-width: 0; min-height: 56px; padding: 5px 2px; line-height: 1.25; } #c-blocks svg { display: block; margin: 0 auto 2px; width: 40px; height: 22px; }
+  #c-blocks button[aria-pressed="true"] { background: #cfe6da; border-color: #1e8a55; box-shadow: inset 0 0 0 2px #1e8a55; }
+  #c-blocks #c-write { flex: 1.35 1 0; background: #c9281c; border-color: #c9281c; color: #fff; } #c-blocks #c-write:disabled { background: #d9d5cc; border-color: #d9d5cc; color: #5d5c57; }
+
+  .panel { padding: 14px 20px max(16px, env(safe-area-inset-bottom)); display: flex; gap: 10px 20px; align-items: center; flex-wrap: wrap; }
+  #enter { font-size: 24px; padding: 16px 40px; min-height: 64px; border: 0; border-radius: 10px; background: #f0641f; color: #1a0d05; white-space: nowrap; } #enter:hover { background: #ff7a38; } #enter:disabled { opacity: .6; }
+  #note { margin: 0; flex: 1 1 240px; font-size: 16px; line-height: 1.6; }
+  .go { display: flex; gap: 6px; flex-wrap: wrap; } .go button { min-height: 44px; padding: 6px 12px; border: 1px solid #8fb5a2; border-radius: 8px; background: #fff; font-size: 15px; white-space: nowrap; }
+  #pad { display: flex; gap: 6px; }
+  #pad button { min-width: 62px; min-height: 48px; padding: 6px 12px; border: 0; border-radius: 24px; font-size: 15px; white-space: nowrap; color: #fff; box-shadow: 0 3px 0 rgba(12, 32, 26, .35); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #pad button:active, #pad button[aria-pressed="true"] { transform: translateY(3px); box-shadow: none; }
+  #pad .g { background: #17814a; } #pad .r { background: #b3231a; } #pad .y { background: #ffc81f; color: #17231e; } #pad .w { background: #fff; color: #17231e; outline: 1px solid #8d9a93; outline-offset: -1px; } #pad .e, #pad .e[aria-pressed="true"] { background: #c3271e; border: 3px solid #ffc81f; padding: 3px 9px; }
+  #pad .next { outline: 4px solid #0f63c9; outline-offset: 2px; animation: nx .7s infinite alternate ease-in-out; } @keyframes nx { to { outline-color: rgba(15, 99, 201, .25); } } @media (prefers-reduced-motion: reduce) { #pad .next { animation: none; } }
+  .lesson .go, .lesson #note, .lesson #b-learn { display: none; } body:not(.lesson) #b-look { display: none; }
+
+  dialog { border: 0; border-radius: 12px; padding: 20px; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; background: #f7f6f0; color: inherit; } dialog::backdrop { background: rgba(10, 30, 24, .55); }
+  dialog h2 { margin: 0 0 12px; font-size: 22px; font-weight: 400; } dialog p { margin: 0 0 16px; font-size: 16px; line-height: 1.7; }
+  dialog form { display: grid; gap: 8px; } dialog form button { min-height: 52px; border: 1px solid #b9c9bf; border-radius: 8px; background: #fff; font-size: 17px; } dialog form .blue { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }
+  #lessons { display: grid; gap: 8px; margin-bottom: 12px; } #lessons button { display: flex; gap: 12px; align-items: center; text-align: left; min-height: 60px; padding: 8px 12px; border: 1px solid #b9c9bf; border-radius: 8px; background: #fff; } #lessons i { font-style: normal; width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center; color: #fff; font-size: 20px; flex: none; } #lessons .a { background: #1e8a55; } #lessons .b { background: #1d5fbf; } #lessons .c { background: #c4441a; } #lessons span { flex: 1; } #lessons strong { display: block; font-weight: 400; font-size: 18px; } #lessons small { font-size: 14px; color: #4b5f57; } #lessons em { font-style: normal; color: #c3271e; font-size: 18px; }
+  #boot { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: #1f6a53; color: #fff; text-align: center; } #boot p { margin: 14px 0; font-size: 16px; } #boot .plate { color: #17231e; font-size: 26px; padding: 14px 28px; margin: 0; } #boot div div { width: 240px; height: 8px; margin: 0 auto; border-radius: 4px; background: rgba(255, 255, 255, .25); overflow: hidden; } #bar { display: block; height: 100%; width: 0; background: #ffd23d; }
+  .in-vr header, .in-vr #side { display: none; }
+
+  /* 縦持ちのスマホ：下に説明とボタン */
+  @media (max-width: 700px) and (orientation: portrait) {
+    h1 { font-size: 16px; padding: 9px 12px; } #state { font-size: 14px; padding: 9px 12px; } #state.bad { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 100px); left: 12px; right: 12px; font-size: 15px; }
+    #tools { top: calc(max(12px, env(safe-area-inset-top)) + 50px); left: 12px; right: 12px; display: flex; gap: 6px; } #tools button { flex: 1 1 0; min-height: 44px; font-size: 14px; padding: 6px 4px; }
+    #card { padding: 10px 12px 2px; } #c-say { margin: 6px 0 8px; font-size: 15px; line-height: 1.55; } #c-do { font-size: 17px; padding: 9px 12px; }
+    .panel { padding: 12px 12px max(12px, env(safe-area-inset-bottom)); gap: 10px; } #note { font-size: 14px; flex-basis: 100%; } #enter { width: 100%; }
+    #pad, .go { width: 100%; flex-wrap: nowrap; } #pad button, .go button { flex: 1 1 0; min-width: 0; padding: 6px 2px; font-size: 14px; } #pad .e, #pad .e[aria-pressed="true"] { padding: 3px 0; }
+  }
+  /* 横持ちのスマホ：右に説明とボタン */
+  @media (max-height: 500px) and (orientation: landscape) {
+    body { flex-direction: row; } h1 { display: none; } #state { font-size: 14px; padding: 8px 12px; }
+    #side { width: calc(336px + env(safe-area-inset-right)); padding-right: env(safe-area-inset-right); height: 100%; overflow: auto; }
+    #tools { position: static; display: flex; gap: 6px; padding: 0 12px 12px; } #tools button { flex: 1 1 0; min-height: 44px; font-size: 14px; padding: 6px 2px; }
+    #card { padding: 8px 12px 0; } #card button { padding: 4px 10px; font-size: 14px; } #c-t { font-size: 14px; } #c-say { font-size: 14px; line-height: 1.5; margin: 6px 0; } #c-do { font-size: 16px; padding: 8px 10px; } #c-blocks button { min-height: 52px; }
+    .panel { padding: 10px 12px; gap: 8px; } #note { font-size: 14px; } #enter { width: 100%; min-height: 52px; padding: 8px; }
+    #pad, .go { width: 100%; } #pad button { flex: 1 1 0; min-width: 0; padding: 4px 2px; font-size: 13px; } #pad .e, #pad .e[aria-pressed="true"] { padding: 1px 0; } .go button { flex: 1 1 28%; padding: 4px 2px; font-size: 14px; }
+  }
+  /* 広い画面で学習するとき：右に説明をまとめる */
+  @media (min-width: 701px) and (min-height: 501px) {
+    body.lesson { flex-direction: row; } .lesson #side { width: 400px; height: 100%; overflow: auto; } .lesson #tools { position: static; display: flex; padding: 0 16px 16px; } .lesson #tools button { flex: 1 1 0; padding: 8px 4px; } .lesson .panel { padding: 14px 16px; } .lesson #pad { width: 100%; } .lesson #pad button { flex: 1 1 0; min-width: 0; padding: 6px 2px; } .lesson #pad .e, .lesson #pad .e[aria-pressed="true"] { padding: 3px 0; } .lesson #enter { width: 100%; } #card { padding-top: 16px; } #c-say { font-size: 18px; } #c-do { font-size: 20px; }
+  }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<div id="view"></div>
+<header><h1 class="plate">PLC実験室 VR</h1><p id="state" hidden></p></header>
+<div id="side">
+<section id="card" hidden><div class="top"><span id="c-t"></span><span id="c-n"></span><button type="button" id="c-skip">とばす</button><button type="button" id="c-quit">やめる</button></div><p id="c-say"></p><p id="c-do"></p><div id="c-blocks" hidden></div><p id="c-hint" role="status"></p></section>
+<div class="panel">
+  <button id="enter" hidden>VRに入る</button>
+  <div id="pad" role="group" aria-label="操作盤"><button type="button" class="g" data-pb="0">起動</button><button type="button" class="r" data-pb="1">停止</button><button type="button" class="y" data-pb="2">リセット</button><button type="button" class="w" data-pb="3">白 X3</button><button type="button" class="e" id="b-es" aria-pressed="false">非常停止</button></div>
+  <div class="go"><button type="button" data-go="line">ライン</button><button type="button" data-go="panel">操作盤</button><button type="button" data-go="cell">ロボット</button><button type="button" data-go="board">ラダー盤</button><button type="button" data-go="cabinet">制御盤</button></div>
+  <p id="note">準備しています</p>
+</div>
+<nav id="tools"><button type="button" class="plate" id="b-learn">学習モード</button><button type="button" class="plate" id="b-look">見る所へ</button><button type="button" class="plate" id="b-glass" aria-pressed="false">信号を見る</button><button type="button" class="plate" id="b-reset">全リセット</button></nav>
+</div>
+<dialog id="learn"><h2>学習モード</h2><div id="lessons"></div><form method="dialog"><button>とじる</button></form></dialog>
+<dialog id="ask"><h2>全リセット</h2><p>ワーク・設備・PLC・故障・学習の途中を、すべてはじめの状態に戻します。</p><form method="dialog"><button value="all" class="blue">工場をはじめに戻す</button><button value="rec">学習の記録も消す</button><button value="">やめる</button></form></dialog>
+<div id="boot"><div><p class="plate">PLC実験室 VR</p><p id="boot-t">読みこんでいます</p><div><span id="bar"></span></div></div></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
