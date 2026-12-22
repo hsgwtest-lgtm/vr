@@ -123,6 +123,8 @@ export class Hands {
       let p = 0, by = null; for (const h of this.list) { if (!h.on || h.hold) continue; if (h.pressB === b) { p = 1; by = h; continue; } if (h.flat) continue; for (const q of [h.tip]) { const l = b.at.worldToLocal(this.v.copy(q)); if (Math.hypot(l.x, l.y) < b.r * 1.25 && l.z < b.h + 0.004 && l.z > -0.05) { const k = clamp((b.h - l.z) / (b.h * 0.62), 0, 1); if (k > p) { p = k; by = h; } } } } if (this.vb[b.id] && !b.pen) p = 1;
       b.press += (p - b.press) * Math.min(1, dt * 40); const on = b.on ? p > 0.35 : p > 0.62; if (on !== !!b.on) { b.on = on; const at = b.at.getWorldPosition(V()); if (on) { sfx.click(at); by?.pulse(0.6, 25); } else by?.pulse(0.25, 12); } if (on) { if (b.id === 'all') all = 1; else pb[b.id] = 1; }
     }
+    /* 画面版で「同時に押す」歩：指が1本でもできるよう、押したボタンを少しの間だけ押したままにする */
+    const both = g.flat && g.ui.both && g.ui.state === 'do'; this.keep = both ? this.keep || [0, 0, 0, 0] : null; if (both) for (let i = 0; i < 4; i++) { if (pb[i]) this.keep[i] = 2.6; else if (this.keep[i] > 0) { this.keep[i] -= dt; pb[i] = 1; } }
     for (let i = 0; i < 4; i++) P.pb[i] = pb[i]; if (all) { this.allT += dt; if (this.allT > 2 && !this.allD) { this.allD = 1; a.resetAll(); } } else { this.allT = 0; this.allD = 0; }
     if (!P.es) for (const e of a.desk.es) for (const h of this.list) { if (!h.on || h.hold || h.flat) continue; for (const q of [h.tip, h.palm]) { const l = e.at.worldToLocal(this.v.copy(q)); if (Math.hypot(l.x, l.y) < e.r && l.z < e.h * 0.8 && l.z > -0.05) { P.es = 1; h.pulse(1, 80); sfx.relay(e.at.getWorldPosition(V())); } } }
   }
