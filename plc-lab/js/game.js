@@ -53,7 +53,9 @@ export class Game {
     if (this.board.mode === 'build' && !this.board.right) { this.board.solve(); this.board.write(); }
     A.state = 'ok'; A.ok = 0.6; this.ui.state = 'ok'; this.mark();
   }
-  quit() { const had = !!this.lesson; this.stop(); if (had) { this.sim.reset(true); this.board.monitor(); this.say('quit'); } this.ui = { mode: 'home' }; this.mark(); }
+  quit(mode = 'list') { const had = !!this.lesson; this.stop(); if (had) { this.sim.reset(true); this.board.monitor(); } this.say('quit'); this.ui = { mode }; this.mark(); }
+  open() { if (!this.lesson) { this.ui = { mode: 'list' }; this.mark(); this.say('open'); } }
+  close() { if (!this.lesson) { this.ui = { mode: 'home' }; this.mark(); } }
   stop() { this.lesson = null; }
   fixed() { const P = this.sim.plant; return (P.tape.X10 ? 0 : 1) + (P.cut.X11 ? 0 : 1) + (this.board.mode === 'build' && this.board.written && this.board.right ? 1 : 0); }
 

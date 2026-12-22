@@ -26,11 +26,11 @@ const EMPTY = { ng: [], stock: 5 };
 
 export const LESSONS = [
 { id: 1, stage: '基礎', title: '信号を見る', sub: '入力Xと出力Y', prog: 'LD X0, OUT Y0\nLD X10, OUT Y6, OUT Y3', plant: EMPTY, steps: [
-  { say: 'PLCは、設備の頭脳です。まず、目に見えない信号を、見えるようにしましょう。', do: '信号メガネを取って、顔に近づける', at: 'line', look: 'glass', set: (g) => { g.glass = false; }, done: (g) => g.glass, hint: () => 'メガネは、私のトレイの上です。手首のメニューでも切り替えられます' },
+  { say: 'PLCは、設備の頭脳です。まず、目に見えない信号を、見えるようにしましょう。', do: '信号メガネを取って、顔に近づける', at: 'line', look: 'glass', set: (g) => { g.glass = false; }, done: (g) => g.glass, hint: (g) => (g.t0 > 14 ? 'メガネは、私のトレイの上です。ねらってトリガーを引くと、手元に来ます' : null) },
   { say: '光る札は、PLCにつながる信号です。Xは入力。機械からPLCへ届く知らせです。', do: '入口センサ X10 の光を、手でさえぎる', at: 'line', look: 'X10', ...pressed('X10') },
   { say: '青い光が、PLCへ走りました。ボタンも入力です。', do: '操作盤の、緑の起動ボタン X0 を押す', at: 'panel', look: 'X0', ...pressed('X0') },
   { say: 'PLCがX0を見て、緑のランプY0を点けました。Yは出力。PLCから機械への命令です。', do: 'Yの札を1つ、指でさわる', at: 'panel', look: 'Y0', set: (g) => { g.touch = ''; }, done: (g) => /^Y/.test(g.touch), hint: (g) => (/^X/.test(g.touch) ? 'それは入力です。頭文字がYの札を探しましょう' : null) },
-  { say: '信号は、この制御盤の中のPLCに集まります。番号の小さなランプで、入り切りが分かります。', do: '制御盤の前まで行く', at: 'cabinet', look: 'plc', done: (g) => near(g, -3.7, -1.35, 1.15), hint: () => 'スティックを前に倒して、行きたい床をねらい、指をはなします' },
+  { say: '信号は、この制御盤の中のPLCに集まります。番号の小さなランプで、入り切りが分かります。', do: '制御盤の前まで行く', at: 'cabinet', look: 'plc', done: (g) => near(g, -4.1, -1.5, 1.15), hint: () => 'スティックを前に倒して、行きたい床をねらい、指をはなします' },
 ], end: '入力を見て、計算して、出力を出す。PLCはこれを、1秒に100回くり返しています。' },
 
 { id: 2, stage: '基礎', title: 'はじめてのラダー', sub: 'a接点とb接点', plant: EMPTY, steps: [
@@ -87,10 +87,10 @@ export const LESSONS = [
 ], end: '60÷5で12。時間ではなく、進んだ距離で送るので、途中で止まってもずれません。' },
 
 { id: 9, stage: '応用', title: 'ロボットと握手', sub: 'あなたがロボット役', plant: { ng: [], stock: 0, manual: true }, table: true, prog: RUNFEED + '\nLD M1, ANI X11, OUT Y10\nLD M1, AND X11, AND X30, SET Y30\nLD X32, RST Y30\nLDP X32, INC D0', steps: [
-  { say: 'ロボットは点検中です。しばらく、あなたが代わりをしてください。PLCの合図を待ちましょう。', do: '起動を押して、Y30が点くのを待つ', at: 'line', look: 'X0', done: (g) => g.on('Y30') },
-  { say: 'Y30が点きました。「始めて」の合図です。', do: '検査の前のワークを取って、手前の台に置く', at: 'line', look: 'table', done: (g) => g.sim.plant.man.busy && g.sim.plant.parts.some((w) => w.where === 'free' && Math.abs(w.p.x - TABLE.x) < TABLE.w / 2 + 0.05 && Math.abs(w.p.z - TABLE.z) < TABLE.d / 2 + 0.05 && w.p.y > TABLE.y) },
+  { say: 'ロボットは点検中です。しばらく、あなたが代わりをしてください。PLCの合図を待ちましょう。', do: '起動を押して、Y30が点くのを待つ', at: 'panel', look: 'X0', done: (g) => g.on('Y30') },
+  { say: 'Y30が点きました。「始めて」の合図です。', do: '検査の前のワークを取って、手前の台に置く', at: 'table', look: 'table', done: (g) => g.sim.plant.man.busy && g.sim.plant.parts.some((w) => w.where === 'free' && Math.abs(w.p.x - TABLE.x) < TABLE.w / 2 + 0.05 && Math.abs(w.p.z - TABLE.z) < TABLE.d / 2 + 0.05 && w.p.y > TABLE.y) },
   { say: '置いただけでは、PLCには分かりません。', do: '白いボタンで「完了 X32」を知らせる', at: 'panel', look: 'X3', tick: (g, m) => { if (g.on('X32')) m.ok = 1; }, done: (g, m) => m.ok },
-  { say: 'PLCは完了を見て、Y30を消しました。相手の返事を見てから、次へ進む。これがハンドシェイク、握手です。', do: 'あと2個、続ける', at: 'line', look: 'Y30', count: (g) => [g.word('D0'), 3], done: (g) => g.word('D0') >= 3, hint: (g) => (g.sim.plant.man.busy ? '台に置いたら、白いボタンで完了を知らせます' : null) },
+  { say: 'PLCは完了を見て、Y30を消しました。相手の返事を見てから、次へ進む。これがハンドシェイク、握手です。', do: 'あと2個、続ける', at: 'table', look: 'Y30', count: (g) => [g.word('D0'), 3], done: (g) => g.word('D0') >= 3, hint: (g) => (g.sim.plant.man.busy ? '台に置いたら、白いボタンで完了を知らせます' : null) },
   { say: 'お疲れさまでした。この役目を、ロボットにゆずりましょう。', do: '3つの空きに差して、書き込む', at: 'board', look: 'tray', set: (g) => g.scene({ ng: [], stock: 0 }), board: { tpl: '# 終端にワークがあり、ロボットが待機中なら、起動\nLD M1, ANQ, ANQ, AND X35, SET Y30\n# 完了を受けたら、起動を落とす\nLDQ, RST Y30', base: RUNFEED + '\nLD M1, ANI X12, OUT Y10' + PALLET, blocks: ['a X12', 'a X30', 'a X31', 'a X32'], ans: ['a X12', 'a X30', 'a X32'], swap: [[0, 1]] }, ...built, hint: HINT({ 'a X31': 'X31は「動作中」です。始める条件は「待機中」のX30、終わりは「完了」のX32です', 'a X32': 'X32は「完了」です。起動を落とすほうに使います', 'a X12': 'X12は、始める条件のほうに使います', 'a X30': 'X30は、始める条件のほうに使います' }) },
   { say: 'では、働いてもらいましょう。', do: '起動して、ロボットが1個積むのを見る', at: 'cell', look: 'X0', done: (g) => g.sim.plant.n.placed >= 1, hint: (g) => (!g.sim.plant.k ? 'リセットを押してから、起動します' : !g.on('M1') ? '起動ボタンを押しましょう' : null) },
 ], end: '合図、作業、完了、合図を戻す。人とロボットでも、機械どうしでも、握手の形は同じです。' },

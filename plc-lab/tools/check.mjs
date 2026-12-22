@@ -2,6 +2,8 @@
 import { Sim, check } from '../js/sim.js';
 import { BELT, S, sx, CURTAIN, EYES, RED, FIX, TABLE } from '../js/layout.js';
 import { Game, LESSONS } from '../js/game.js';
+import { texts } from './voice-texts.mjs';
+import { readFileSync, readdirSync, statSync } from 'fs';
 
 let bad = 0, n = 0;
 const only = process.argv[2];
@@ -103,6 +105,11 @@ for (const L of LESSONS) test(`学習${L.id}「${L.title}」を最後まで進�
 });
 test('どの課も「とばす」だけで最後まで行ける', () => { for (const L of LESSONS) { const g = new Game(); g.enter(); g.start(L.id); for (let i = 0; i < 40 && g.lesson.state !== 'end'; i++) { g.skip(); go(g, 1); } ok(g.lesson.state === 'end', L.id + '課'); } });
 test('学習の途中で全リセットしても、はじめに戻る', () => { const g = new Game(); g.enter(); g.start(10); go(g, 2); g.resetAll(true); go(g, 0.5); ok(!g.lesson && g.on('M0') && !g.sim.plant.tape.X10 && !Object.keys(g.save.stamp).length && g.board.mode === 'watch', '残っている'); btn(g, 'X0'); go(g, 60); ok(!g.on('M90') && g.sim.plant.n.placed > 3, '動かない'); });
+
+/* ---- 置いてあるファイル ---- */
+const here = new URL('../', import.meta.url), file = (p) => readFileSync(new URL(p, here), 'utf8');
+test('案内の声が、すべての文にそろっている', () => { const I = JSON.parse(file('voice/index.json')), no = texts.filter((t) => !I[t]); ok(!no.length, '声がない：' + no.join(' / ')); ok(Object.values(I).reduce((s, [a, l]) => Math.max(s, a + l), 0) === statSync(new URL('voice/pack.bin', here)).size, '声のファイルの長さが合わない'); });
+test('オフライン用の一覧に、使うファイルがすべてある', () => { const L = file('sw.js').match(/const FILES = \[([\s\S]*?)\];/)[1].match(/'[^']+'/g).map((s) => s.slice(1, -1)); for (const f of L) if (f !== './') statSync(new URL(f, here)); const no = readdirSync(new URL('js/', here)).filter((f) => !L.includes('js/' + f)); ok(!no.length, '一覧にない：' + no); });
 
 console.log(`${n}件：${bad ? bad + '件の問題' : '問題なし'}`);
 process.exit(bad ? 1 : 0);

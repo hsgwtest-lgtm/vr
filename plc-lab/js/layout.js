@@ -19,10 +19,11 @@ export const CURTAIN = { x0: 0.3, x1: 2.3, z: -0.3, y0: 0.32, n: 27, dy: 0.06 };
 export const DOOR = { x0: 2.4, x1: 3.3, z: -0.3 };
 export const WARN = { x0: 0.3, x1: 3.35, z0: -0.3, z1: 0.5 };                            // 床の減速エリア
 export const PANEL = { x: -0.12, z: -0.16, ry: 0.2 };
-export const BOARD = { x: -3.78, z: 0.78, ry: Math.PI / 2, w: 1.96, h: 1.2, y: 1.42 };      // ラダー盤
-export const CABINET = { x: -4.5, z: -2.35, ry: 0.72 };
+export const BOARD = { x: -4.3, z: 0.78, ry: Math.PI / 2, w: 1.96, h: 1.2, y: 1.42 };      // ラダー盤
+export const CABINET = { x: -4.95, z: -2.45, ry: 0.72 };
 export const HALL = { x0: -8.6, x1: 8.6, z0: -6.9, z1: 5.2, h: 5.4 };
-export const START = { x: -1.25, z: 0.5 };                                                // 最初に立つ所
+// 立つ所：[x, z, 向き]（向き0で奥を向く、正で左）
+export const STAND = { start: [-1.25, 0.5, 0], line: [-1.9, -0.3, 0], cart: [-2.5, -0.12, 0], table: [-1.5, 0.02, 0], panel: [-0.22, 0.52, 0], cell: [1.35, 0.95, 0], board: [-3.12, 0.72, Math.PI / 2], cabinet: [-4.1, -1.5, 0.75], back: [0.2, 4.1, 0] };
 
 const wallBox = (b, t = 0.02) => [
   [b.x, b.y - t / 2, b.z, b.w + 2 * t, t, b.d + 2 * t],
