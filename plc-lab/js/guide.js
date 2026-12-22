@@ -74,7 +74,7 @@ export class Note {
   constructor(scene) { this.scr = new Screen(0.62, 0.125, NW, NH, (c) => this.draw(c), { alpha: true }); const m = this.m = this.scr.m; m.visible = false; m.renderOrder = 30; m.material.depthTest = false; m.material.opacity = 0; scene.add(m); this.yaw = 0; this.o = 0; this.turn = false; this.v = new THREE.Vector3(); }
   /* いま伝えること：[種類, 本文, 補足, それが書いてある画面] */
   say(app) {
-    const g = app.game, u = g.ui, st = app.desk.st || {}, G = [app.guide.scr.m, 3.6]; if (u.mode === 'lesson') return u.state === 'ok' ? ['ok', '✓ できました', '', G] : ['do', u.do + (u.cnt ? `　${u.cnt.replace('/', ' / ')}` : ''), u.hint || '', G]; if (u.mode !== 'home') return null;
+    const g = app.game, u = g.ui, st = app.desk.st || {}, G = [app.guide.scr.m, 3.6]; if (u.mode === 'lesson') { const S = u.at === 'board' && g.board.mode === 'build' ? [G, [app.boardV.scr.m, 4.2]] : [G]; return u.state === 'ok' ? ['ok', '✓ できました', '', ...S] : ['do', u.do + (u.cnt ? `　${u.cnt.replace('/', ' / ')}` : ''), u.hint || '', ...S]; } if (u.mode !== 'home') return null;
     const H = [app.desk.hmi.m, 2.4]; if (st.k === 'bad') return ['bad', st.head, st.step ? '操作盤で、黄色の「リセット」を押す' : st.fix, H, [app.desk.andon.m, 7]]; if (st.k === 'idle' && app.desk.num) return ['do', '操作盤で、緑の「起動」を押す', '', H]; return null;
   }
   sync(app, dt) {

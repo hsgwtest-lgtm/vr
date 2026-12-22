@@ -78,7 +78,7 @@ export class BoardView {
     this.wire.count = P.length; P.forEach((p, i) => { this.o.position.set(p.x, BOARD.y + p.y, p.k ? 0.029 : 0.031); this.o.scale.set(p.w, p.h, 0.004); this.o.updateMatrix(); this.wire.setMatrixAt(i, this.o.matrix); p.v = -1; }); this.wire.instanceMatrix.needsUpdate = true;
   }
   print(c, w, h) {
-    const b = this.b, X = (x) => (x + W / 2) * PX, Y = (y) => (H / 2 - y) * PX; c.clearRect(0, 0, w, h); c.fillStyle = '#1f6a53'; c.fillRect(0, 0, w, 74); const watch = b.mode === 'watch', u = this.ui, head = watch ? (b.pages[b.page]?.head || '回路はありません') : u && u.do && u.at === 'board' ? u.do : 'ブロックを差して、回路をつくる'; text(c, watch ? 'いま動いているラダー' : 'ラダー盤', 30, 38, 40, '#ffe9a8', 460, 'left'); text(c, head, watch ? 520 : 250, 38, 38, '#fff', watch ? w - 900 : w - 280, 'left');
+    const b = this.b, X = (x) => (x + W / 2) * PX, Y = (y) => (H / 2 - y) * PX; const watch = b.mode === 'watch', u = this.ui, here = !watch && u && u.do && u.at === 'board', ok = here && u.state === 'ok', hint = here && !ok && u.hint, head = watch ? (b.pages[b.page]?.head || '回路はありません') : ok ? '✓ できました' : hint ? `！ ${hint}` : here ? u.do : 'ブロックを差して、回路をつくる'; c.clearRect(0, 0, w, h); c.fillStyle = ok ? '#1e8a55' : hint ? '#a3480f' : '#1f6a53'; c.fillRect(0, 0, w, 74); text(c, watch ? 'いま動いているラダー' : 'ラダー盤', 30, 38, 40, '#ffe9a8', 460, 'left'); text(c, head, watch ? 520 : 250, 38, 38, '#fff', watch ? w - 900 : w - 280, 'left');
     if (watch && b.pages.length > 1) { for (const [q, t] of [[0, '◀ 前'], [1, '次 ▶']]) { c.fillStyle = '#f6c61d'; rr(c, w - 330 + q * 165, 8, 150, 58, 10); c.fill(); text(c, t, w - 255 + q * 165, 38, 32, C.ink, 140); } text(c, `${b.page + 1}/${b.pages.length}`, w - 400, 38, 30, '#dff0e8', 100); }
     c.strokeStyle = '#f2efe2'; c.lineWidth = 9; c.beginPath(); c.moveTo(X(X0) - 4, 96); c.lineTo(X(X0) - 4, h - 22); c.moveTo(X(X1) + 4, 96); c.lineTo(X(X1) + 4, h - 22); c.stroke(); const cr = '#f7f4e6', su = '#9fc6b6';
     for (const q of this.items) {
@@ -90,7 +90,7 @@ export class BoardView {
     }
   }
   sync(g, dt, held) {
-    const b = this.b = g.board; this.ui = g.ui; if (this.dk !== g.ui.do) { this.dk = g.ui.do; this.scr.dirty = true; } if (b.ver !== this.ver) { this.ver = b.ver; this.layout(b); this.scr.dirty = true; this.blocks.forEach((q, i) => { const B = b.blocks[i]; q.m.visible = !!B; q.held = null; if (B) { q.m.geometry = blockGeo(B.id); this.home(i, q.p); q.q.copy(this.tq); } }); }
+    const b = this.b = g.board; this.ui = g.ui; const dk = [g.ui.do, g.ui.state, g.ui.hint].join('|'); if (this.dk !== dk) { this.dk = dk; this.scr.dirty = true; } if (b.ver !== this.ver) { this.ver = b.ver; this.layout(b); this.scr.dirty = true; this.blocks.forEach((q, i) => { const B = b.blocks[i]; q.m.visible = !!B; q.held = null; if (B) { q.m.geometry = blockGeo(B.id); this.home(i, q.p); q.q.copy(this.tq); } }); }
     /* 通電 */
     let ch = false; const plc = g.sim.plc, lv = b.rungs.map((r, i) => b.live(i)); this.parts.forEach((p, i) => {
       const q = lv[p.i]; if (p.k === 2) { const on = q ? Math.min(1, plc.rd(p.bar) / Math.max(1, plc.rd(p.set))) : 0, s = Math.max(0.02, on); if (Math.abs(s - (p.s || 0)) > 0.01) { p.s = s; this.o.position.set(p.x - p.w * (1 - s) / 2, BOARD.y + p.y, 0.03); this.o.scale.set(p.w * s, p.h, 0.004); this.o.updateMatrix(); this.wire.setMatrixAt(i, this.o.matrix); this.wire.instanceMatrix.needsUpdate = true; this.wire.setColorAt(i, this.col.setRGB(1, 0.75, 0.1)); ch = true; } return; }

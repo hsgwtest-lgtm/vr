@@ -87,7 +87,7 @@ export class Desk {
     this.esT += ((P.es ? 1 : 0) - this.esT) * 0.35; this.es.forEach((e, i) => { this.o.position.set(0, 0, -this.esT * 0.012 * e.s); this.o.rotation.set(0, 0, (e.twist || 0)); this.o.scale.setScalar(e.s); this.o.updateMatrix(); this.esm.setMatrixAt(i, this.m4.multiplyMatrices(e.at.matrixWorld, this.o.matrix)); }); this.esm.instanceMatrix.needsUpdate = true;
     this.selT += ((P.sel ? -0.7 : 0.7) - this.selT) * 0.3; this.sel.rotation.z = this.selT;
     const st = this.st = this.state(g), n = P.n, main = !g.lesson || g.lesson.L.main; this.g = g; this.num = main ? [s.word('D0'), s.word('D1') || 30, n.rejNg + n.rejOk, s.word('D3')] : null;
-    this.hmi.want([st.k, st.head, st.text, st.step, st.fix, this.num, st.k === 'bad' && s.on('Y2') ? 1 : 0].join('|')); this.andon.want([st.k, st.head, st.text, this.num].join('|'));
+    this.hmi.want([st.k, st.head, st.text, st.step, st.fix, this.num, st.k === 'bad' && s.on('Y2') ? 1 : 0].join('|')); this.andon.want([st.k, st.head, st.text, st.step, st.fix, this.num].join('|'));
   }
   drawHmi(c, w, h) {
     const st = this.st, bg = { bad: '#b3231a', run: '#17814a', idle: '#8a6410', warn: '#b8860b', man: '#3f5a66' }[st.k], T = (t, x, y, s, f, a = 'left', max) => { c.fillStyle = f; c.font = `${s}px ${FONT}`; c.textAlign = a; const m = c.measureText(t).width; if (max && m > max) c.font = `${s * max / m}px ${FONT}`; c.fillText(t, x, y); };
@@ -98,7 +98,7 @@ export class Desk {
   }
   drawAndon(c, w, h) {
     const st = this.st, f = { bad: '#ff5a48', run: '#4dff9d', idle: '#ffcf4a', warn: '#ffcf4a', man: '#bfe3f2' }[st.k], T = (t, x, y, s, col, a, max) => { c.fillStyle = col; c.font = `${s}px ${FONT}`; c.textAlign = a || 'left'; const m = c.measureText(t).width; if (max && m > max) c.font = `${s * max / m}px ${FONT}`; c.fillText(t, x, y); };
-    c.textBaseline = 'middle'; c.fillStyle = '#0a1513'; c.fillRect(0, 0, w, h); c.strokeStyle = f; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12); const n = this.num, mw = n ? 660 : w - 80; T(st.head, 42, st.text ? 112 : 156, 104, f, 'left', mw); if (st.text) T(st.k === 'bad' ? st.fix : st.text, 42, 226, 56, '#dfeee8', 'left', mw);
+    c.textBaseline = 'middle'; c.fillStyle = '#0a1513'; c.fillRect(0, 0, w, h); c.strokeStyle = f; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12); const n = this.num, mw = n ? 660 : w - 80; T(st.head, 42, st.text ? 112 : 156, 104, f, 'left', mw); if (st.text) T(st.k === 'bad' ? (st.step ? '操作盤で、黄色のリセットを押す' : st.fix) : st.text, 42, 226, 56, '#dfeee8', 'left', mw);
     if (n) { c.fillStyle = '#28443d'; c.fillRect(726, 34, 4, h - 68); T('良品', 760, 84, 46, '#9fc2b4'); T(String(n[0]), 1106, 122, 150, '#7dffb4', 'right', 220); T('不良', 760, 236, 46, '#9fc2b4'); T(String(n[2]), 1106, 238, 84, '#ff9b8c', 'right'); }
   }
 }
