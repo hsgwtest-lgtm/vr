@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { Kit, C, FONT, Screen, lathe, rr } from './kit.js';
 import { PANEL, BOARD, CABINET, CELL } from './layout.js';
-import { ALARM } from './io.js';
+import { ALARM, IO } from './io.js';
 
 const D2R = Math.PI / 180, DT = 68.2 * D2R, UT = 15.9 * D2R;
 const U = [-0.285, -0.175, -0.065, 0.045], ME = { m: 'metal' }, BK = '#8d8a7d';
-const NAMES = ['起動 X0', '停止 X1', 'リセット X2', '予備 X3'], LAMPS = ['緑 Y0', '赤 Y1', '黄 Y2', '白 Y3'];
+const NAMES = ['起動 X0', '停止 X1', 'リセット X2', '白 X3'], LAMPS = ['緑 Y0', '赤 Y1', '黄 Y2', '白 Y3'];
 const LC = [['#30ff8a', '#0f4a2a'], ['#ff4b3a', '#4a1512'], ['#ffc61f', '#4f3d0c'], ['#fffbe9', '#5a584f']], CAP = ['#12984b', '#d32a1e', '#eab308', '#ece9dd'];
 const PEN = { x: 0.62, y: 0.86, z: 0.26, th: 58 * D2R, u: [-0.19, -0.105, -0.02, 0.065], es: 0.175 };        // ラダー盤の手元の箱
 
@@ -75,7 +75,7 @@ export class Desk {
     if (al && !L) { const now = why || code, m = ALARM[now]; return { k: 'bad', head: `異常 ${now}　${m[0]}`, text: now === 21 && P.rb.err ? P.rb.err : m[1], step: left ? 0 : 1, fix: how, code: now }; }      // 別の原因が残っていれば、そちらを先に知らせる
     if (!P.k) return { k: 'bad', head: `安全停止　${ALARM[why || 33][0]}`, text: '動力を切っています', step: why ? 0 : 1, fix: how, code: 0 };
     if (!P.sel && !L) return { k: 'man', head: '手動', text: '白ボタンを押す間、ベルトが動きます' };
-    if (L) return { k: P.v > 0.01 || s.on('Y0') ? 'run' : 'idle', head: `学習 ${g.lesson.L.id}　${g.lesson.L.title}`, text: P.v > 0.01 ? 'コンベア 運転中' : 'コンベア 停止中' };
+    if (L) { const m = g.lesson.state !== 'end' && g.ui.meter, on = m && s.on(m), v = !m ? null : m[0] === 'C' ? [`回数 ${m}`, `${s.word(m)}／${g.ui.cnt ? g.ui.cnt.split('/')[1] : ''}`.replace(/／$/, ''), 1] : m[0] === 'D' ? [`数の箱 ${m}`, String(s.word(m)), 1] : [`${IO[m]} ${m}`, on ? 'ON' : 'OFF', on]; return { k: P.v > 0.01 || on ? 'run' : 'idle', head: `学習 ${g.lesson.L.id}　${g.lesson.L.title}`, text: P.v > 0.01 ? 'コンベア 運転中' : 'コンベア 停止中', met: v }; }      // meter：いま見てほしい信号や数を、大きく出す
     if (s.on('M2')) return { k: 'run', head: s.on('Y37') ? '運転中（減速）' : '自動運転中', text: s.on('Y37') ? '近くに人がいます' : '' };
     if (s.on('M1')) return { k: 'warn', head: '起動予告', text: 'まもなく動きます' };
     return { k: 'idle', head: '停止中', text: '緑の起動ボタンで動きます' };
@@ -87,18 +87,19 @@ export class Desk {
     this.esT += ((P.es ? 1 : 0) - this.esT) * 0.35; this.es.forEach((e, i) => { this.o.position.set(0, 0, -this.esT * 0.012 * e.s); this.o.rotation.set(0, 0, (e.twist || 0)); this.o.scale.setScalar(e.s); this.o.updateMatrix(); this.esm.setMatrixAt(i, this.m4.multiplyMatrices(e.at.matrixWorld, this.o.matrix)); }); this.esm.instanceMatrix.needsUpdate = true;
     this.selT += ((P.sel ? -0.7 : 0.7) - this.selT) * 0.3; this.sel.rotation.z = this.selT;
     const st = this.st = this.state(g), n = P.n, main = !g.lesson || g.lesson.L.main; this.g = g; this.num = main ? [s.word('D0'), s.word('D1') || 30, n.rejNg + n.rejOk, s.word('D3')] : null;
-    this.hmi.want([st.k, st.head, st.text, st.step, st.fix, this.num, st.k === 'bad' && s.on('Y2') ? 1 : 0].join('|')); this.andon.want([st.k, st.head, st.text, st.step, st.fix, this.num].join('|'));
+    this.hmi.want([st.k, st.head, st.text, st.step, st.fix, this.num, st.met, st.k === 'bad' && s.on('Y2') ? 1 : 0].join('|')); this.andon.want([st.k, st.head, st.text, st.step, st.fix, this.num, st.met].join('|'));
   }
   drawHmi(c, w, h) {
     const st = this.st, bg = { bad: '#b3231a', run: '#17814a', idle: '#8a6410', warn: '#b8860b', man: '#3f5a66' }[st.k], T = (t, x, y, s, f, a = 'left', max) => { c.fillStyle = f; c.font = `${s}px ${FONT}`; c.textAlign = a; const m = c.measureText(t).width; if (max && m > max) c.font = `${s * max / m}px ${FONT}`; c.fillText(t, x, y); };
     c.textBaseline = 'middle'; c.fillStyle = '#0f1f1c'; c.fillRect(0, 0, w, h); c.fillStyle = bg; c.fillRect(0, 0, w, 118); T(st.head, 32, 62, 60, '#fff', 'left', w - 64);
     if (st.k === 'bad') { T(st.text, 32, 172, 42, '#ffe9a8', 'left', w - 64); const L = [['1', st.fix, st.step > 0], ['2', '黄色の「リセット」を押す', false], ['3', '緑の「起動」を押す', false]]; L.forEach(([n, t, done], i) => { const y = 272 + i * 112, on = i === st.step; c.fillStyle = on ? '#ffd23d' : done ? '#1c5a3c' : '#1d3430'; rr(c, 28, y - 48, w - 56, 96, 16); c.fill(); T(done ? '✓' : n, 78, y + 2, 54, on ? '#1f2a26' : '#cfe3da', 'center'); T(t, 126, y + 2, 44, on ? '#1f2a26' : '#a9c1b7', 'left', w - 180); }); return; }
     if (st.text) T(st.text, 32, 172, 42, '#cfe3da', 'left', w - 64);
+    if (st.met) { const [a, v, on] = st.met; c.fillStyle = '#17322b'; rr(c, 28, 216, w - 56, 352, 18); c.fill(); T(a, 64, 276, 56, '#9fc2b4', 'left', w - 130); T(v, w / 2, 430, 210, on ? '#7dffb4' : '#8fa39b', 'center', w - 130); }
     if (this.num) { const [a, b, d, e] = this.num; c.fillStyle = '#17322b'; rr(c, 28, 216, 560, 352, 18); c.fill(); T('良品', 60, 268, 40, '#9fc2b4'); T(String(a), 470, 408, 200, '#7dffb4', 'right'); T(`目標 ${b}`, 560, 526, 40, '#9fc2b4', 'right'); [['不良', d, '#ff9b8c'], ['手直し', e, '#ffd76a']].forEach(([t, v, f], i) => { c.fillStyle = '#17322b'; rr(c, 612, 216 + i * 182, w - 640, 170, 18); c.fill(); T(t, 640, 262 + i * 182, 38, '#9fc2b4'); T(String(v), w - 56, 336 + i * 182, 92, f, 'right'); }); }
   }
   drawAndon(c, w, h) {
     const st = this.st, f = { bad: '#ff5a48', run: '#4dff9d', idle: '#ffcf4a', warn: '#ffcf4a', man: '#bfe3f2' }[st.k], T = (t, x, y, s, col, a, max) => { c.fillStyle = col; c.font = `${s}px ${FONT}`; c.textAlign = a || 'left'; const m = c.measureText(t).width; if (max && m > max) c.font = `${s * max / m}px ${FONT}`; c.fillText(t, x, y); };
-    c.textBaseline = 'middle'; c.fillStyle = '#0a1513'; c.fillRect(0, 0, w, h); c.strokeStyle = f; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12); const n = this.num, mw = n ? 660 : w - 80; T(st.head, 42, st.text ? 112 : 156, 104, f, 'left', mw); if (st.text) T(st.k === 'bad' ? (st.step ? '操作盤で、黄色のリセットを押す' : st.fix) : st.text, 42, 226, 56, '#dfeee8', 'left', mw);
+    c.textBaseline = 'middle'; c.fillStyle = '#0a1513'; c.fillRect(0, 0, w, h); c.strokeStyle = f; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12); const n = this.num, mw = n ? 660 : w - 80; if (st.met) { const [a, v, on] = st.met; T(st.head, 42, 52, 38, '#9fc2b4', 'left', w - 80); T(a, 42, 190, 88, '#dfeee8', 'left', 600); T(v, w - 44, 188, 210, on ? '#4dff9d' : '#8fa39b', 'right', 470); return; } T(st.head, 42, st.text ? 112 : 156, 104, f, 'left', mw); if (st.text) T(st.k === 'bad' ? (st.step ? '操作盤で、黄色のリセットを押す' : st.fix) : st.text, 42, 226, 56, '#dfeee8', 'left', mw);
     if (n) { c.fillStyle = '#28443d'; c.fillRect(726, 34, 4, h - 68); T('良品', 760, 84, 46, '#9fc2b4'); T(String(n[0]), 1106, 122, 150, '#7dffb4', 'right', 220); T('不良', 760, 236, 46, '#9fc2b4'); T(String(n[2]), 1106, 238, 84, '#ff9b8c', 'right'); }
   }
 }

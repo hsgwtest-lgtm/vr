@@ -27,6 +27,7 @@
   #state { margin: 0; padding: 10px 14px; border-radius: 8px; font-size: 16px; line-height: 1.4; color: #fff; background: #17814a; }
   #state.bad { background: #b3231a; } #state.idle, #state.warn { background: #7d5c0a; } #state.man { background: #3f5a66; }
 
+  #tip { position: absolute; z-index: 1; left: 12px; right: 12px; bottom: 12px; width: fit-content; max-width: 520px; margin: 0 auto; padding: 10px 14px; border: 2px solid #ffd23d; font-size: 15px; line-height: 1.55; } #tip strong { display: block; font-size: 17px; font-weight: 400; } #tip span { color: #2b5c86; }
   #side { flex: none; background: #f7f6f0; }
   #tools { position: fixed; z-index: 2; right: max(12px, env(safe-area-inset-right)); top: calc(max(12px, env(safe-area-inset-top)) + 58px); display: grid; gap: 8px; }
   #tools button { min-height: 48px; padding: 8px 14px; border: 0; font-size: 16px; text-align: center; white-space: nowrap; }
@@ -57,7 +58,7 @@
   dialog { border: 0; border-radius: 12px; padding: 20px; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; background: #f7f6f0; color: inherit; } dialog::backdrop { background: rgba(10, 30, 24, .55); }
   dialog h2 { margin: 0 0 12px; font-size: 22px; font-weight: 400; } dialog p { margin: 0 0 16px; font-size: 16px; line-height: 1.7; }
   dialog form { display: grid; gap: 8px; } dialog form button { min-height: 52px; border: 1px solid #b9c9bf; border-radius: 8px; background: #fff; font-size: 17px; } dialog form .blue { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }
-  #lessons { display: grid; gap: 8px; margin-bottom: 12px; } #lessons button { display: flex; gap: 12px; align-items: center; text-align: left; min-height: 60px; padding: 8px 12px; border: 1px solid #b9c9bf; border-radius: 8px; background: #fff; } #lessons i { font-style: normal; width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center; color: #fff; font-size: 20px; flex: none; } #lessons .a { background: #1e8a55; } #lessons .b { background: #1d5fbf; } #lessons .c { background: #c4441a; } #lessons span { flex: 1; } #lessons strong { display: block; font-weight: 400; font-size: 18px; } #lessons small { font-size: 14px; color: #4b5f57; } #lessons em { font-style: normal; color: #c3271e; font-size: 18px; }
+  #lessons { display: grid; gap: 8px; margin-bottom: 12px; } #lessons button { display: flex; gap: 12px; align-items: center; text-align: left; min-height: 60px; padding: 8px 12px; border: 1px solid #b9c9bf; border-radius: 8px; background: #fff; } #lessons i { font-style: normal; width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center; color: #fff; font-size: 20px; flex: none; } #lessons .a { background: #1e8a55; } #lessons .b { background: #1d5fbf; } #lessons .c { background: #c4441a; } #lessons span { flex: 1; } #lessons strong { display: block; font-weight: 400; font-size: 18px; } #lessons small { font-size: 14px; color: #4b5f57; } #lessons em { font-style: normal; color: #c3271e; font-size: 18px; } #lessons .next { background: #ffe27a; border-color: #d99a00; } #lessons .next em { color: #6b4a00; font-size: 15px; white-space: nowrap; }
   #boot { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: #1f6a53; color: #fff; text-align: center; } #boot p { margin: 14px 0; font-size: 16px; } #boot .plate { color: #17231e; font-size: 26px; padding: 14px 28px; margin: 0; } #boot div div { width: 240px; height: 8px; margin: 0 auto; border-radius: 4px; background: rgba(255, 255, 255, .25); overflow: hidden; } #bar { display: block; height: 100%; width: 0; background: #ffd23d; }
   .in-vr header, .in-vr #side { display: none; }
 
@@ -86,7 +87,7 @@
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-<div id="view"></div>
+<div id="view"><div id="tip" class="plate" role="status" hidden><strong id="tip-a"></strong><span id="tip-c"></span></div></div>
 <header><h1 class="plate">PLC実験室 VR</h1><p id="state" hidden></p></header>
 <div id="side">
 <section id="card" hidden><div class="top"><span id="c-t"></span><span id="c-n"></span><button type="button" id="c-skip">とばす</button><button type="button" id="c-quit">やめる</button></div><p id="c-say"></p><p id="c-do"></p><div id="c-blocks" hidden></div><p id="c-hint" role="status"></p></section>
@@ -98,7 +99,7 @@
 </div>
 <nav id="tools"><button type="button" class="plate" id="b-learn">学習モード</button><button type="button" class="plate" id="b-look">見る所へ</button><button type="button" class="plate" id="b-glass" aria-pressed="false">信号を見る</button><button type="button" class="plate" id="b-reset">全リセット</button></nav>
 </div>
-<dialog id="learn"><h2>学習モード</h2><div id="lessons"></div><form method="dialog"><button>とじる</button></form></dialog>
+<dialog id="learn"><h2>学習モード</h2><p>番号の順に進めば、習ったことだけで解けます。</p><div id="lessons"></div><form method="dialog"><button>とじる</button></form></dialog>
 <dialog id="ask"><h2>全リセット</h2><p>ワーク・設備・PLC・故障・学習の途中を、すべてはじめの状態に戻します。</p><form method="dialog"><button value="all" class="blue">工場をはじめに戻す</button><button value="rec">学習の記録も消す</button><button value="">やめる</button></form></dialog>
 <div id="boot"><div><p class="plate">PLC実験室 VR</p><p id="boot-t">読みこんでいます</p><div><span id="bar"></span></div></div></div>
 <script type="module" src="js/main.js"></script>

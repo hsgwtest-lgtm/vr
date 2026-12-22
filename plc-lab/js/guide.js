@@ -7,8 +7,15 @@ import { LESSONS } from './lessons.js';
 export const SPOTS = { home: [-1.95, -2.1], line: [-1.9, -2.05], cart: [-2.45, -2.05], table: [-1.45, -2.05], panel: [-0.92, -0.02], cell: [0.2, 0.62], board: [-3.72, -0.8], cabinet: [-4.75, -0.75] };
 const back = (z) => z < -1.3, ROUND = [[-3.78, -0.5], [-3.62, -1.95]];
 const W = 1024, H = 720, ink = C.ink;
-/* 日本語の折り返し：行のはじめに句読点を置かない */
-export function wrap(c, t, max) { const out = []; let l = ''; for (const ch of t) { if (ch === '\n') { out.push(l); l = ''; continue; } if (c.measureText(l + ch).width > max && !'、。」）ー！？っゃゅょッャュョ'.includes(ch)) { out.push(l); l = ch; } else l += ch; } if (l) out.push(l); return out; }
+/* 日本語の折り返し：番号や英字を切らず、行のはじめに句読点、終わりに「 を置かない。長い行は、できるだけ「、」「。」で切る */
+export function wrap(c, t, max) {
+  const out = [], fit = (s) => c.measureText(s).width <= max; for (const row of t.split('\n')) {
+    let l = ''; for (const w of row.match(/[A-Za-z0-9.÷]+|./gu) || []) {
+      if (fit(l + w) || '、。」）ー！？っゃゅょッャュョ'.includes(w)) { l += w; continue; }
+      let k = Math.max(l.lastIndexOf('、'), l.lastIndexOf('。'), l.lastIndexOf('。」') + 1) + 1; if (k < l.length * 0.55) k = '「（'.includes(l[l.length - 1]) ? l.length - 1 : l.length; out.push(l.slice(0, k).trim()); l = (l.slice(k) + w).trimStart();
+    } if (l.trim()) out.push(l.trim());
+  } return out;
+}
 const T = (c, t, x, y, s, f, a = 'left', max) => { c.fillStyle = f; c.textBaseline = 'middle'; c.textAlign = a; c.font = `${s}px ${FONT}`; const m = c.measureText(t).width; if (max && m > max) c.font = `${s * max / m}px ${FONT}`; c.fillText(t, x, y); };
 
 export class Guide {
@@ -37,23 +44,23 @@ export class Guide {
     c.fillStyle = '#eef3ec'; c.fillRect(0, 0, W, H);
     if (u.mode === 'home') {
       but('open', 0, 0, W, H, '', { bg: C.deep, r: 0 }); const go = (y, h, t, s) => { c.fillStyle = '#ffd23d'; rr(c, 122, y, 780, h, 30); c.fill(); T(c, t, W / 2, y + h / 2 + 4, s, ink, 'center', 700); };
-      if (g.flat) { T(c, '学習モード', W / 2, 200, 130, '#fff', 'center'); T(c, 'PLCとラダーを、体で学ぶ10課', W / 2, 330, 52, '#ffe9a8', 'center'); go(440, 160, 'タップで開く', 60); return; }
+      if (g.flat) { T(c, '学習モード', W / 2, 200, 130, '#fff', 'center'); T(c, `PLCとラダーを、体で学ぶ${LESSONS.length}課`, W / 2, 330, 52, '#ffe9a8', 'center'); go(440, 160, 'タップで開く', 60); return; }
       T(c, '操作のしかた', 44, 56, 48, '#ffe9a8'); const R = g.bare ? [['指をつまむ', 'つかむ・選ぶ'], ['床でつまむ', '離すと、そこへ移動'], ['指さき', 'ふれて押す'], ['左の手首', 'さわると、メニュー']] : [['トリガー', 'つかむ・押す・選ぶ'], ['スティック 前', '床をねらい、戻すと移動'], ['スティック 横', '向きを変える'], ['A・X・手首', 'メニュー']];
       R.forEach(([a, b], i) => { const y = 104 + i * 98; c.fillStyle = '#f7f6f0'; rr(c, 40, y, 350, 82, 14); c.fill(); T(c, a, 215, y + 44, 44, ink, 'center', 320); T(c, b, 424, y + 44, 48, '#fff', 'left', 570); }); go(528, 156, '学習モードを開く', 68); return;
     }
     if (u.mode === 'list') {
-      c.fillStyle = C.deep; c.fillRect(0, 0, W, 108); T(c, '学習モード', 34, 56, 54, '#fff'); T(c, '学びたい所をえらぶ', 350, 58, 34, '#ffe9a8'); const st = Object.keys(g.save.stamp).length; T(c, `${st}／${LESSONS.length}`, W - 190, 58, 44, '#fff', 'right'); but('close', W - 160, 20, 140, 70, 'とじる', { bg: '#cfe0d6', s: 32 });
-      LESSONS.forEach((L, i) => { const x = 24 + (i % 2) * 494, y = 128 + Math.floor(i / 2) * 100, on = but('L' + L.id, x, y, 482, 88, '', { line: '#b9c9bf' }); c.fillStyle = { 基礎: '#1e8a55', 実践: '#1d5fbf', 応用: '#c4441a' }[L.stage]; rr(c, x + 10, y + 12, 64, 64, 12); c.fill(); T(c, String(L.id), x + 42, y + 46, 40, '#fff', 'center'); T(c, L.title, x + 88, y + 32, 36, ink, 'left', 300); T(c, L.sub, x + 88, y + 66, 25, '#4b5f57', 'left', 300); if (g.save.stamp[L.id]) { c.save(); c.translate(x + 438, y + 44); c.rotate(-0.15); c.strokeStyle = '#d32a1e'; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, 30, 0, 7); c.stroke(); T(c, '済', 0, 2, 34, '#d32a1e', 'center'); c.restore(); } });
-      but('voice', 24, 636, 300, 66, g.save.voice === 0 ? '音声：切' : '音声：入', { bg: '#dbe7df' }); but('glass', 348, 636, 328, 66, g.glass ? '信号メガネ：入' : '信号メガネ：切', { bg: '#dbe7df' }); but('all', 700, 636, 300, 66, '全リセット', { bg: '#2f7be0', fg: '#fff' }); return;
+      c.fillStyle = C.deep; c.fillRect(0, 0, W, 108); T(c, '学習モード', 34, 56, 54, '#fff'); T(c, '番号の順に、むずかしくなります', 326, 58, 30, '#ffe9a8', 'left', 350); const st = Object.keys(g.save.stamp).length; T(c, `${st}／${LESSONS.length}`, W - 190, 58, 44, '#fff', 'right'); but('close', W - 160, 20, 140, 70, 'とじる', { bg: '#cfe0d6', s: 32 });
+      const nx = LESSONS.find((L) => !g.save.stamp[L.id]), R = Math.ceil(LESSONS.length / 2), ch = 74; LESSONS.forEach((L, i) => { const x = 24 + Math.floor(i / R) * 494, y = 116 + (i % R) * ch, on = but('L' + L.id, x, y, 482, ch - 7, '', { line: L === nx ? '#d99a00' : '#b9c9bf', bg: L === nx ? '#ffe27a' : '#ffffff', r: 12 }); c.fillStyle = { 基礎: '#1e8a55', 実践: '#1d5fbf', 応用: '#c4441a' }[L.stage]; rr(c, x + 8, y + 8, 60, ch - 23, 10); c.fill(); T(c, String(L.id), x + 38, y + ch / 2 - 2, 36, '#fff', 'center'); T(c, L.title, x + 80, y + 23, 32, ink, 'left', 320); T(c, L.sub, x + 80, y + 51, 23, '#3f534b', 'left', 320); if (L === nx) T(c, 'つぎはここ', x + 470, y + ch / 2 - 2, 25, '#6b4a00', 'right', 130); if (g.save.stamp[L.id]) { c.save(); c.translate(x + 442, y + ch / 2 - 3); c.rotate(-0.15); c.strokeStyle = '#d32a1e'; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, 26, 0, 7); c.stroke(); T(c, '済', 0, 2, 30, '#d32a1e', 'center'); c.restore(); } });
+      but('voice', 24, 642, 300, 62, g.save.voice === 0 ? '音声：切' : '音声：入', { bg: '#dbe7df' }); but('glass', 348, 642, 328, 62, g.glass ? '信号メガネ：入' : '信号メガネ：切', { bg: '#dbe7df' }); but('all', 700, 642, 300, 62, '全リセット', { bg: '#2f7be0', fg: '#fff' }); return;
     }
-    const L = u.L; c.fillStyle = C.deep; c.fillRect(0, 0, W, 88); T(c, `${L.id}　${L.title}`, 28, 46, 42, '#fff', 'left', 470);
+    const L = u.L; c.fillStyle = C.deep; c.fillRect(0, 0, W, 88); T(c, `${L.id}　${L.title}`, 28, 46, 42, '#fff', 'left', 450);
     if (u.mode === 'end') {
       T(c, 'できました！', 512, 170, 76, C.deep, 'center'); c.save(); c.translate(870, 180); c.rotate(-0.2); c.strokeStyle = '#d32a1e'; c.lineWidth = 9; c.beginPath(); c.arc(0, 0, 64, 0, 7); c.stroke(); T(c, '済', 0, 4, 72, '#d32a1e', 'center'); c.restore(); c.font = `42px ${FONT}`; wrap(c, u.say, W - 90).forEach((t, i) => T(c, t, 45, 292 + i * 60, 42, ink)); const nx = LESSONS.find((q) => q.id === L.id + 1); if (nx) but('L' + nx.id, 45, 590, 540, 96, `次へ：${nx.title}`, { bg: '#1e8a55', fg: '#fff', s: 40 }); but('quit', nx ? 610 : 312, 590, nx ? 370 : 400, 96, '一覧へもどる', { line: '#1e8a55', s: 38 }); return;
     }
-    for (let i = 0; i < u.n; i++) { c.fillStyle = i < u.k || (i === u.k && u.state === 'ok') ? '#7dffb4' : i === u.k ? '#ffd23d' : 'rgba(255,255,255,.28)'; c.beginPath(); c.arc(520 + i * 30, 44, 10, 0, 7); c.fill(); } but('skip', W - 292, 14, 130, 60, 'とばす', { bg: '#cfe0d6', s: 30 }); but('quit', W - 148, 14, 130, 60, 'やめる', { bg: '#cfe0d6', s: 30 });
-    const ok = u.state === 'ok'; c.font = `46px ${FONT}`; const A = wrap(c, u.say, W - 80); A.forEach((t, i) => T(c, t, 40, 146 + i * 62, 46, ink)); const y1 = Math.max(330, 146 + A.length * 62);
-    if (u.hint && !ok) { c.font = `36px ${FONT}`; const B = wrap(c, u.hint, W - 150), hh = B.length * 48 + 22; c.fillStyle = '#ffe3c2'; rr(c, 30, y1, W - 60, hh, 14); c.fill(); T(c, '！', 66, y1 + hh / 2, 44, '#c4441a', 'center'); B.forEach((t, i) => T(c, t, 102, y1 + 36 + i * 48, 36, '#7a2c0c')); }
-    c.fillStyle = ok ? '#1e8a55' : '#ffd23d'; rr(c, 24, 524, W - 48, 172, 20); c.fill(); c.font = `48px ${FONT}`; if (ok) { T(c, '✓ できました', W / 2, 612, 72, '#fff', 'center'); return; } const cnt = u.cnt, wd = W - 170 - (cnt ? 150 : 0); let s = 50; c.font = `${s}px ${FONT}`; let D = wrap(c, u.do, wd); if (D.length > 2) { s = 42; c.font = `${s}px ${FONT}`; D = wrap(c, u.do, wd); } c.strokeStyle = ink; c.lineWidth = 6; c.strokeRect(54, 610 - 28, 56, 56); D.forEach((t, i) => T(c, t, 136, 612 + (i - (D.length - 1) / 2) * (s + 14), s, ink)); if (cnt) T(c, cnt.replace('/', ' / '), W - 56, 612, 62, ink, 'right');
+    for (let i = 0; i < u.n; i++) { c.fillStyle = i < u.k || (i === u.k && u.state === 'ok') ? '#7dffb4' : i === u.k ? '#ffd23d' : 'rgba(255,255,255,.28)'; c.beginPath(); c.arc(510 + i * 27, 44, 9, 0, 7); c.fill(); } but('skip', W - 292, 14, 130, 60, 'とばす', { bg: '#cfe0d6', s: 30 }); but('quit', W - 148, 14, 130, 60, 'やめる', { bg: '#cfe0d6', s: 30 });
+    const ok = u.state === 'ok', hint = ok ? '' : u.hint; let f = 48, A, B = [], y1, hh = 0, hs = 38; for (; f > 34; f -= 2) { c.font = `${f}px ${FONT}`; A = wrap(c, u.say, W - 80); const lh = f * 1.34; y1 = Math.max(hint ? 0 : 330, 118 + A.length * lh + 14); if (hint) { for (hs = 38; hs > 33; hs--) { c.font = `${hs}px ${FONT}`; B = wrap(c, hint, W - 150); if (!B.some((t) => t.length < 4)) break; } hh = B.length * 50 + 20; } if (y1 + hh < 514 && (f <= 42 || !A.some((t) => t.length < 4))) break; } const lh = f * 1.34; A.forEach((t, i) => T(c, t, 40, 118 + (i + 0.5) * lh, f, ink));
+    if (hint) { y1 = Math.max(y1, 500 - hh); c.fillStyle = '#ffe3c2'; rr(c, 30, y1, W - 60, hh, 14); c.fill(); T(c, '！', 66, y1 + hh / 2, 44, '#c4441a', 'center'); B.forEach((t, i) => T(c, t, 102, y1 + 36 + i * 50, hs, '#7a2c0c')); }
+    c.fillStyle = ok ? '#1e8a55' : '#ffd23d'; rr(c, 24, 524, W - 48, 172, 20); c.fill(); c.font = `48px ${FONT}`; if (ok) { T(c, '✓ できました', W / 2, 612, 72, '#fff', 'center'); return; } const cnt = u.cnt, wd = W - 170 - (cnt ? 200 : 0); let s = 54, D; for (; s > 36; s -= 2) { c.font = `${s}px ${FONT}`; D = wrap(c, u.do, wd); if (D.length < 2 || (s <= 48 && D.length < 3 && D[1].length > 3)) break; } c.strokeStyle = ink; c.lineWidth = 6; c.strokeRect(54, 610 - 28, 56, 56); D.forEach((t, i) => T(c, t, 136, 612 + (i - (D.length - 1) / 2) * (s + 14), s, ink)); if (cnt) T(c, cnt.replace('/', ' / '), W - 56, 612, 62, ink, 'right');
   }
   /* 画面の上の点（0〜1）→ 触れたボタン */
   hit(u, v) { const x = u * W, y = (1 - v) * H; return this.hits.findIndex((h) => x > h.x - 6 && x < h.x + h.w + 6 && y > h.y - 6 && y < h.y + h.h + 6); }

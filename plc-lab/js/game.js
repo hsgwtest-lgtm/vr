@@ -1,12 +1,12 @@
 // 全体の進行：ふだんの工場、全リセット、学習モード。描画は持たない
 import { Sim, fromIL } from './sim.js';
 import { Board } from './ladder.js';
-import { LESSONS } from './lessons.js';
+import { LESSONS, WHERE } from './lessons.js';
 import { LINE } from './programs.js';
 
 export class Game {
   constructor(save = { stamp: {} }) {
-    this.save = save; this.sim = new Sim(); this.board = new Board(this.sim); this.glass = false; this.touch = ''; this.lesson = null; this.ver = 0; this.out = [];
+    this.save = save; this.sim = new Sim(); this.board = new Board(this.sim); this.glass = false; this.touch = this.tip = ''; this.lesson = null; this.ver = 0; this.out = [];
     this.sim.onstep = () => { const L = this.lesson; if (L && L.state === 'do' && L.step.tick) L.step.tick(this, L.m); };
     this.ui = { mode: 'home' };
   }
@@ -24,6 +24,14 @@ export class Game {
   }
   mark() { this.ver++; }
   scene(opt) { this.sim.plant.reset(opt); this.sim.acc = 0; }
+  /* PLCの中身を空にして、ラインを止める */
+  blank() { this.sim.load({ cols: 4, rungs: [] }); }
+  /* そのことばを、もう習ったか（学習の外では、すべて見せる） */
+  knows(word) { const A = this.lesson, w = WHERE[word]; return !A || !w || A.L.id > w[0] || (A.L.id === w[0] && A.k >= w[1]); }
+  /* 次に触る所。ブロックが正しくそろったら、レバーを指す */
+  get look() { const u = this.ui; return u.mode !== 'lesson' || u.state === 'ok' ? '' : u.look === 'tray' && this.board.right && !this.board.written ? 'lever' : u.look; }
+  /* 「記憶の札」を見せてよいか */
+  get memo() { const A = this.lesson; return !A || !!(A.L.memo || A.step?.memo); }
 
   /* ================= 学習モード ================= */
   start(id) {
@@ -31,7 +39,7 @@ export class Game {
     this.lesson = { L, k: -1, state: '', m: {}, t: 0, ok: 0, hint: '' };
     if (L.main) this.sim.reset(true, L.plant); else this.sim.reset(false, L.plant, fromIL(L.prog || ''));
     if (L.fault) { this.sim.press('X1'); this.sim.run(800); this.scene2(); }
-    this.board.monitor(this.sim.prog); this.glass = !!L.glass || (L.id > 1 && this.glass && !L.fault);
+    const b = L.steps.findIndex((s) => s.board); this.board.rest(b < 0 ? 'この課では、使いません' : `${b + 1}歩目から使います`); this.glass = !!L.glass || (L.id > 1 && this.glass && !L.fault);
     this.say('lesson', { id }); this.next();
   }
   scene2() { const P = this.sim.plant; P.n.placed = P.n.bad = P.n.rejNg = P.n.rejOk = P.n.fix = 0; }
@@ -39,12 +47,13 @@ export class Game {
     const A = this.lesson; if (!A) return; A.k++; const s = A.L.steps[A.k];
     A.m = {}; A.t = 0; A.ok = 0; A.hint = ''; A.hintT = 0;
     if (!s) { A.state = 'end'; A.step = null; if (!this.save.stamp[A.L.id]) { this.save.stamp[A.L.id] = 1; this.say('save'); } this.ui = { mode: 'end', L: A.L, say: A.L.end }; this.mark(); this.say('end', { id: A.L.id, text: A.L.end }); return; }
-    A.step = s; A.state = 'do'; if (s.set) s.set(this, A.m);
+    A.step = s; A.state = 'do'; this.t0 = 0; if (s.set) s.set(this, A.m);
     if (s.board) {
       const b = { ...s.board }; if (b.cut) b.base = LINE.replace(/\n# 終端にワークがない間だけ動く.*\n.*OUT Y10/, '');
-      this.board.show({ ...b, write: false }); (b.put || []).forEach((n, i) => this.board.plug(n, i)); if (b.write) this.board.write();
-    }
-    this.ui = { mode: 'lesson', L: A.L, k: A.k, n: A.L.steps.length, say: s.say, do: s.do, at: s.at, look: s.look, state: 'do' };
+      const n = A.L.steps.findIndex((q, i) => i > A.k && q.board), room = A.L.steps.slice(A.k, n < 0 ? undefined : n).some((q) => q.card);      // 次に盤が変わるまでに教える物があれば、その場所をあけておく
+      this.board.show({ ...b, card: s.card, room, write: false }); (b.put || []).forEach((n, i) => { if (this.board.plug(n, i)) this.board.blocks[n].put = 1; }); if (b.write) this.board.write();
+    } else if (s.card) this.board.card = s.card;
+    this.ui = { mode: 'lesson', L: A.L, k: A.k, n: A.L.steps.length, say: s.say, do: s.do, at: s.at, look: s.look, meter: s.meter, both: !!s.both, state: 'do' };
     this.mark(); this.say('step', { say: s.say, do: s.do });
   }
   /* とばす：組み立ての歩なら答えを差し、メガネの歩ならかけてから進む */
@@ -67,7 +76,7 @@ export class Game {
     if (A.state === 'ok') { A.ok -= dt; if (A.ok <= 0) this.next(); return; }
     const s = A.step;
     if (s.count) { const c = s.count(this), v = c.join('/'); if (v !== this.ui.cnt) { this.ui.cnt = v; this.mark(); if (A.t > 0.5) this.say('count'); } }
-    if (A.t > 0.35 && s.done(this, A.m)) { A.state = 'ok'; A.ok = 1.3; A.hint = this.ui.hint = ''; this.ui.state = 'ok'; this.mark(); this.say('ok'); return; }
+    if (A.t > (s.teach ? 2 : 0.35) && s.done(this, A.m)) { A.state = 'ok'; A.ok = 1.3; A.hint = this.ui.hint = ''; this.ui.state = 'ok'; this.mark(); this.say('ok'); return; }
     const h = (s.hint && A.t > 1.5 && s.hint(this, A.m)) || '';
     if (h !== A.pend) { A.pend = h; A.hintT = 0; } else A.hintT += dt;
     if (h !== A.hint && A.hintT > (h ? 1.4 : 0.2)) { A.hint = h; this.ui.hint = h; this.mark(); if (h) this.say('hint', { text: h }); }

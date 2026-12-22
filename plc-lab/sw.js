@@ -1,9 +1,9 @@
 // つながっていれば常に最新を取得し、オフラインのときだけ保存分を使う
 //   名前の頭「plclabvr-」は、同じドメインの「PLC実験室」（plclab-）と重ならないようにしてある
-const CACHE = 'plclabvr-v1';
+const CACHE = 'plclabvr-v2';
 const FILES = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'fonts/kosugi-maru-400.woff2',
   'js/main.js', 'js/boardview.js', 'js/desk.js', 'js/flat.js', 'js/fx.js', 'js/game.js', 'js/guide.js', 'js/hall.js', 'js/hands.js', 'js/io.js', 'js/kit.js', 'js/ladder.js', 'js/layout.js',
-  'js/lessons.js', 'js/line.js', 'js/parts.js', 'js/phys.js', 'js/plant.js', 'js/plc.js', 'js/programs.js', 'js/robot.js', 'js/shade.js', 'js/sim.js', 'js/sound.js', 'js/vec.js',
+  'js/lessons.js', 'js/line.js', 'js/parts.js', 'js/phys.js', 'js/plant.js', 'js/plc.js', 'js/programs.js', 'js/robot.js', 'js/shade.js', 'js/sim.js', 'js/sound.js', 'js/vec.js', 'js/words.js',
   'vendor/three.module.min.js', 'vendor/three.core.min.js', 'vendor/cannon-es.js', 'voice/index.json', 'voice/pack.bin'];
 
 self.addEventListener('install', (e) => {
