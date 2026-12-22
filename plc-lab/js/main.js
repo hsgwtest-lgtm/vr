@@ -7,7 +7,7 @@ import { lineStatic, LineMove } from './line.js';
 import { deskStatic, Desk } from './desk.js';
 import { boardStatic, BoardView, BW, BH } from './boardview.js';
 import { Robots, pedestal, BACK } from './robot.js';
-import { Guide, Menu, SPOTS } from './guide.js';
+import { Guide, Menu, Note } from './guide.js';
 import { Leds } from './parts.js';
 import { Fx } from './fx.js';
 import { Hands, canStand } from './hands.js';
@@ -33,7 +33,7 @@ async function build() {
   const cut = (x, z) => (x < -2.4 ? 0 : x < 2.4 ? 1 : 2) + (z < -3.2 ? 0 : z < 1.2 ? 3 : 6), geos = k.split(cut), shell = s.split((x, z) => (x < 0 ? 0 : 1) + (z < 0 ? 0 : 2)); app.tris = [geos, shell].flat().reduce((n, q) => n + q.attributes.position.count / 3, 0);
   const st = app.statics = new THREE.Group(); scene.add(st); for (const q of [...geos, ...shell]) { const m = new THREE.Mesh(q, mat); q.computeBoundingSphere(); st.add(m); } const lamp = new THREE.Mesh(g.geo(), glowMat()); st.add(lamp); const gm = w.mesh(glass); gm.renderOrder = 6; st.add(gm); const dc = k.mesh(decalMat(), k.side.decal); dc.renderOrder = 1; st.add(dc);
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(HALL.x1 - HALL.x0, HALL.z1 - HALL.z0).rotateX(-Math.PI / 2), floorMat()); fl.position.set((HALL.x0 + HALL.x1) / 2, 0, (HALL.z0 + HALL.z1) / 2); fl.updateMatrixWorld(); st.add(fl); st.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; }); st.updateMatrixWorld(true); st.matrixWorldAutoUpdate = false;
-  const leds = app.leds = new Leds(scene, 100), dots = app.dots = new Leds(scene, 16, true), game = app.game = new Game(save); game.opt = app.opt; app.desk = new Desk(scene, inst, mat, shadow, leds, dots); app.boardV = new BoardView(scene, mat, shadow); app.guide = new Guide(scene, mat, shadow, leds); app.menu = new Menu(scene); app.fx = new Fx(scene, app.desk); app.hands = new Hands(app); app.flat = new Flat(app);
+  const leds = app.leds = new Leds(scene, 100), dots = app.dots = new Leds(scene, 16, true), game = app.game = new Game(save); game.opt = app.opt; app.desk = new Desk(scene, inst, mat, shadow, leds, dots); app.boardV = new BoardView(scene, mat, shadow); app.guide = new Guide(scene, mat, shadow, leds); app.menu = new Menu(scene); app.note = new Note(scene); app.fx = new Fx(scene, app.desk); app.hands = new Hands(app); app.flat = new Flat(app);
   /* 立つ所を示す足あと */
   const f = new Kit(); for (const q of [-1, 1]) { f.cyl(0.045, 0.004, q * 0.075, 0.006, -0.06, '#ffd23d', { c: 0, seg: 16 }); f.box(0.076, 0.004, 0.1, q * 0.075, 0.006, 0.0, '#ffd23d', { c: 0 }); f.cyl(0.036, 0.004, q * 0.075, 0.006, 0.085, '#ffd23d', { c: 0, seg: 14 }); } app.foot = f.mesh(mat); app.foot.visible = false; scene.add(app.foot);
   /* 移動のとき、一瞬だけ暗くする（酔いにくくするため） */
@@ -77,12 +77,12 @@ function news() {
 let last = 0, recent = 0, paused = false, session = null, floorT = 0;
 app.step = (dt) => {
   const g = app.game, P = g.sim.plant; app.dt = dt; app.time += dt; if (!app.xr()) app.flat.update(dt); camera.updateWorldMatrix(true, false); camera.getWorldPosition(app.head); camera.getWorldDirection(app.look); app.up.set(0, 1, 0).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
-  Object.assign(P.body, { on: true, x: app.head.x, z: app.head.z, y: app.head.y }); app.fx.sync(g, dt, app.head, g.ui.mode === 'lesson' && g.ui.state !== 'ok' ? g.ui.look : ''); app.hands.update(dt); g.update(dt);
+  { const b = app.hands.list.some((h) => h.on && h.bare); if (b !== g.bare) { g.bare = b; g.mark(); } } Object.assign(P.body, { on: true, x: app.head.x, z: app.head.z, y: app.head.y }); app.fx.sync(g, dt, app.head, g.ui.mode === 'lesson' && g.ui.state !== 'ok' ? g.ui.look : ''); app.hands.update(dt); g.update(dt);
   const B = app.boardV; if (B.fire) { B.fire = 0; sfx.lever(B.lever.getWorldPosition(V())); if (g.board.mode === 'build') { if (g.board.write()) sfx.write(B.g.getWorldPosition(V()).setY(1.4)); else sfx.no(); } }
   /* コネクタ・紙の、手を離れたあとの動き */
   for (const n in app.line.plugs) { const q = app.line.plugs[n]; if (q.held) continue; const o = P.cut[n], y = o ? q.home.y - 0.13 : q.home.y, z = o ? q.home.z + 0.05 : q.home.z, e = 1 - Math.exp(-dt * 12); q.m.position.lerp(V().set(q.home.x + (o ? 0.03 : 0), y, z), e); q.m.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(o ? 0.9 : 0, 0, 0)), e); }
   const L = app.line; if (L.paperT > 0) { L.paperT -= dt; L.paper.position.y = Math.max(0.004, L.paper.position.y - dt * 0.75); L.paper.rotation.z += dt * 2; }
-  L.showTable = g.lesson?.L.table && g.lesson.k < 4; L.sync(P, app.time); app.robots.sync(P.rb, dt * Math.min(1, g.sim.rate)); app.desk.sync(g, app.time, app.fx.glow); B.sync(g, dt); app.guide.sync(g, dt, app.head); app.menu.sync(g); news();
+  L.showTable = g.lesson?.L.table && g.lesson.k < 4; L.sync(P, app.time); app.robots.sync(P.rb, dt * Math.min(1, g.sim.rate)); app.desk.sync(g, app.time, app.fx.glow); B.sync(g, dt); app.guide.sync(g, dt, app.head); app.menu.sync(g); if (app.xr()) app.note.sync(app, dt); news();
   g.touchTag?.(); touchTags(); pointers(); const s = app.stand; app.foot.visible = !!s && Math.hypot(s[0] - app.head.x, s[1] - app.head.z) > 0.6 && app.xr(); if (app.foot.visible) { app.foot.position.set(s[0], 0, s[1]); app.foot.rotation.y = s[2]; const r = 0.26 + 0.03 * Math.sin(app.time * 4); ring(s[0], s[1], r, 1, 0.78, 0.15); }
   app.fx.end(); fading(dt); S.at = [app.guide.p.x, 1.5, app.guide.p.z]; setListener(app.head, app.look, app.up); hum(P.v * g.sim.rate, P.rb.speed || 0, P.lamp && P.lamp[4] && g.sim.rate, 0.5 + 0.5 * Math.sin(app.time * 1.3)); Screen.tick(app.xr() ? 1 : 3); if (!app.xr()) dom();
 };
@@ -95,8 +95,13 @@ function pointers() {
   for (const h of app.hands.list) if (h.hold?.kind === 'block' && h.sock >= 0) { const q = app.boardV.g.localToWorld(app.boardV.at(h.sock, V())); G.put(q.x + 0.03, q.y, q.z, 0.16, 0.7, 0.5, 0.08); }
   const A = app.hands.arc; if (A) { const l = app.hands.land, c = l ? [0.5, 1, 0.7] : [1, 0.25, 0.15]; for (let i = 1; i < A.length; i++) R.line(A[i - 1].x, A[i - 1].y, A[i - 1].z, A[i].x, A[i].y, A[i].z, c[0], c[1], c[2], 1.1); if (l) { const s = app.stand, n = s && Math.hypot(s[0] - l.x, s[1] - l.z) < 0.55; ring(n ? s[0] : l.x, n ? s[1] : l.z, 0.24, 0.5, 1, 0.7); } }
 }
+/* こま落ちが続いたら軽くする：1＝影の更新を半分に　2＝さらに、描く細かさを下げる。次に入るときも覚えておく */
+const pace = { t: 0, n: 0, slow: 0 };
+function govern(ms) { pace.t += ms; if (++pace.n < 144) return; const avg = pace.t / pace.n, want = 1000 / (session?.frameRate || 72); pace.t = pace.n = 0; pace.slow = avg > want * 1.13 && avg < 60 ? pace.slow + 1 : 0; if (pace.slow > 1 && (save.lv || 0) < 2) { save.lv = (save.lv || 0) + 1; pace.slow = 0; keep(); } }
+function thin() { if ((save.lv || 0) < 2) return; const f = renderer.xr.getFrame?.(), ref = renderer.xr.getReferenceSpace(), p = f && ref && f.getViewerPose(ref); if (p) for (const v of p.views) v.requestViewportScale?.(0.82); }
+let odd = 0;
 function frame(ms) {
-  const dt = Math.min(0.05, Math.max(0, (ms - last) / 1000)); last = ms; if (recent > 0 && app.xr() && renderer.xr.getCamera().cameras.length && --recent === 0) recenter(); if (!paused) app.step(dt); scene.updateMatrixWorld(); app.shadow.render(scene); renderer.render(scene, camera);
+  const dt = Math.min(0.05, Math.max(0, (ms - last) / 1000)); if (app.xr() && !paused && recent <= 0) { govern(ms - last); thin(); } last = ms; if (recent > 0 && app.xr() && renderer.xr.getCamera().cameras.length && --recent === 0) recenter(); if (!paused) app.step(dt); scene.updateMatrixWorld(); if (!app.xr() || !save.lv || (odd ^= 1)) app.shadow.render(scene); renderer.render(scene, camera);
 }
 app.frame = frame;
 
@@ -108,7 +113,7 @@ button.addEventListener('click', async () => {
   startSound(); if (save.voice !== 0) loadVoice(); button.disabled = true;
   try {
     session = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking'] }); app.game.flat = false; app.hands.list.forEach((h) => { h.flat = false; h.on = false; h.touch = null; h.down = false; });
-    session.addEventListener('end', () => { session = null; paused = false; app.hands.reset(); app.hands.list.forEach((h) => { h.on = false; h.gl.forEach((q) => { q.root.visible = false; }); }); rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); app.game.flat = true; app.game.mark(); app.toggleMenu(false); document.body.classList.remove('in-vr'); resize(); });
+    session.addEventListener('end', () => { session = null; paused = false; app.hands.reset(); app.hands.list.forEach((h) => { h.on = false; h.gl.forEach((q) => { q.root.visible = false; }); }); rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); app.game.flat = true; app.game.mark(); app.toggleMenu(false); app.note.m.visible = false; document.body.classList.remove('in-vr'); resize(); });
     session.addEventListener('visibilitychange', () => { paused = !!session && session.visibilityState !== 'visible'; pauseSound(paused); if (paused) app.hands.reset(); });
     const R = session.supportedFrameRates; if (R && session.updateTargetFrameRate && Array.from(R).includes(72)) session.updateTargetFrameRate(72).catch(() => {});
     await renderer.xr.setSession(session); renderer.xr.getReferenceSpace()?.addEventListener('reset', () => { recent = 3; }); document.body.classList.add('in-vr'); recent = 10; app.game.mark(); if (!app.greeted) { app.greeted = 1; setTimeout(() => { if (app.xr() && !app.game.lesson) speak('ようこそ、PLC実験室へ。ラインは、もう動いています。ワークを手に取ったり、赤いレーザーに手を入れたりしてみてください。', '学習を始めるときは、私の画面をねらって、トリガーを引きます。'); }, 2600); }
@@ -120,7 +125,7 @@ function resize() { const w = $('view').clientWidth, h = $('view').clientHeight;
 let domK = '';
 function dom() {
   const g = app.game, u = g.ui, b = g.board, es = g.sim.plant.es, st = app.desk.st || {}, k = [g.ver, u.mode, u.hint, u.state, u.cnt, st.head, st.fix, st.step, g.glass, es, b.ver, b.written, b.blocks.map((q) => q.at)].join('|'); if (k === domK) return; domK = k; const les = u.mode === 'lesson' || u.mode === 'end'; $('card').hidden = !les; document.body.classList.toggle('lesson', les); $('b-es').setAttribute('aria-pressed', !!es); $('b-es').textContent = es ? 'もどす' : '非常停止'; $('b-look').hidden = u.mode === 'end'; chips(u.mode === 'lesson' && u.at === 'board' && b.mode === 'build' && b.blocks.length ? b : null); $('state').hidden = !st.head || (les && /^学習/.test(st.head)); $('state').className = st.k || ''; $('state').textContent = st.k === 'bad' ? `${st.head}　→　${st.step ? 'リセットを押す' : st.fix}` : st.head || ''; { const nx = st.k === 'bad' ? (es ? 4 : st.step ? 2 : -1) : st.k === 'idle' && app.desk.num ? 0 : -1; [...$('pad').children].forEach((q, i) => q.classList.toggle('next', i === nx)); } $('b-glass').setAttribute('aria-pressed', g.glass);
-  if (les) { $('c-t').textContent = `${u.L.id} ${u.L.title}`; $('c-n').textContent = u.mode === 'end' ? '' : `${u.k + 1}／${u.n}`; $('c-say').textContent = u.say; $('c-do').textContent = u.mode === 'end' ? 'できました！' : (u.state === 'ok' ? '✓ できました' : u.do + (u.cnt ? `（${u.cnt}）` : '')); $('c-do').className = u.state === 'ok' || u.mode === 'end' ? 'ok' : ''; $('c-hint').textContent = u.hint || ''; $('c-skip').hidden = u.mode === 'end'; $('c-quit').textContent = u.mode === 'end' ? '一覧へ' : 'やめる'; }
+  if (les) { $('c-t').textContent = `${u.L.id} ${u.L.title}`; $('c-n').textContent = u.mode === 'end' ? '' : `${u.k + 1}／${u.n}`; $('c-say').textContent = u.say; $('c-do').textContent = u.mode === 'end' ? 'できました！' : (u.state === 'ok' ? '✓ できました' : u.do + (u.cnt ? `（${u.cnt}）` : '')); $('c-do').className = u.state === 'ok' || u.mode === 'end' ? 'ok' : ''; $('c-hint').textContent = u.hint || ''; { const nx = u.mode === 'end' && LESSON().find((q) => q.id === u.L.id + 1); $('c-skip').hidden = u.mode === 'end' && !nx; $('c-skip').textContent = nx ? '次の課へ' : 'とばす'; } $('c-quit').textContent = u.mode === 'end' ? '一覧へ' : 'やめる'; }
 }
 /* 画面版：ブロックと、操作盤のボタン */
 const SVG = { NO: 'M4 11H16M16 3V19M24 3V19M24 11H36', NC: 'M4 11H16M16 3V19M24 3V19M24 11H36M12 19L28 3', P: 'M4 11H14M14 3V19M26 3V19M26 11H36M20 18V4M17 8L20 4L23 8', O: 'M4 11H12M16 3Q9 11 16 19M24 3Q31 11 24 19M28 11H36' };
@@ -131,7 +136,7 @@ function chips(b) {
 document.querySelectorAll('[data-pb]').forEach((q) => { const i = +q.dataset.pb, set = (v) => { app.hands.vb[i] = v; }; q.addEventListener('pointerdown', () => { app.wake(); set(1); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) q.addEventListener(n, () => set(0)); q.addEventListener('click', (e) => { if (e.detail) return; set(1); setTimeout(() => set(0), 220); }); q.addEventListener('contextmenu', (e) => e.preventDefault()); });
 $('b-es').onclick = () => { app.wake(); const P = app.game.sim.plant; P.es = P.es ? 0 : 1; sfx.relay(app.desk.es[0].at.getWorldPosition(V())); }; $('b-look').onclick = () => app.flat.show(app.game.ui);
 const ask = () => { app.toggleMenu(false); $('ask').showModal(); };
-$('b-learn').onclick = () => { startSound(); list(); }; $('b-glass').onclick = () => { app.game.glass = !app.game.glass; }; $('b-reset').onclick = ask; $('c-skip').onclick = () => app.game.skip(); $('c-quit').onclick = () => { hush(); const e = app.game.ui.mode === 'end'; app.game.quit('home'); if (e) list(); };
+$('b-learn').onclick = () => { startSound(); list(); }; $('b-glass').onclick = () => { app.game.glass = !app.game.glass; }; $('b-reset').onclick = ask; $('c-skip').onclick = () => { const u = app.game.ui; if (u.mode === 'end') app.game.start(u.L.id + 1); else app.game.skip(); }; $('c-quit').onclick = () => { hush(); const e = app.game.ui.mode === 'end'; app.game.quit('home'); if (e) list(); };
 $('ask').addEventListener('close', () => { const v = $('ask').returnValue; if (v === 'all') app.resetAll(false); if (v === 'rec') app.resetAll(true); }); document.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { const [x, z, y] = STAND[b.dataset.go]; app.flat.to(x + Math.sin(y) * 0.6, z + Math.cos(y) * 0.6, y); }; });
 function list() { const box = $('lessons'); box.textContent = ''; for (const L of LESSON()) { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = '<i></i><span><strong></strong><small></small></span><em></em>'; b.querySelector('i').textContent = L.id; b.querySelector('i').className = { 基礎: 'a', 実践: 'b', 応用: 'c' }[L.stage]; b.querySelector('strong').textContent = L.title; b.querySelector('small').textContent = L.sub; b.querySelector('em').textContent = save.stamp[L.id] ? '済' : ''; b.onclick = () => { $('learn').close(); app.game.start(L.id); }; box.append(b); } $('learn').showModal(); }
 import { LESSONS } from './lessons.js'; const LESSON = () => LESSONS;

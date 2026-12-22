@@ -72,7 +72,7 @@ export class Desk {
   state(g) {
     const s = g.sim, P = s.plant, L = g.lesson && !g.lesson.L.main, code = s.word('D2'), al = s.on('M90') && ALARM[code];
     const why = P.es || P.cut.X7 ? 31 : P.door > 0.04 ? 32 : !P.curtain ? 33 : !P.zone ? 34 : 0, left = why || (code === 15 && (P.X[8] || P.X[9]) ? 15 : 0), how = why === 33 && P.cut.X6 ? '柱の赤いコネクタを、差し直す' : left ? ALARM[left][2] : '原因は取りのぞけました';
-    if (al && !L) return { k: 'bad', head: `異常 ${code}　${al[0]}`, text: code === 21 && P.rb.err ? P.rb.err : al[1], step: left ? 0 : 1, fix: how, code };
+    if (al && !L) { const now = why || code, m = ALARM[now]; return { k: 'bad', head: `異常 ${now}　${m[0]}`, text: now === 21 && P.rb.err ? P.rb.err : m[1], step: left ? 0 : 1, fix: how, code: now }; }      // 別の原因が残っていれば、そちらを先に知らせる
     if (!P.k) return { k: 'bad', head: `安全停止　${ALARM[why || 33][0]}`, text: '動力を切っています', step: why ? 0 : 1, fix: how, code: 0 };
     if (!P.sel && !L) return { k: 'man', head: '手動', text: '白ボタンを押す間、ベルトが動きます' };
     if (L) return { k: P.v > 0.01 || s.on('Y0') ? 'run' : 'idle', head: `学習 ${g.lesson.L.id}　${g.lesson.L.title}`, text: P.v > 0.01 ? 'コンベア 運転中' : 'コンベア 停止中' };

@@ -49,7 +49,7 @@ export class Plant {
     this.rb = { q: HOME.slice(), steps: [], i: 0, cur: null, busy: false, done: false, doneT: 0, err: '', wait: 0, hand: null, off: V(), grab: false, grip: 0, expect: false, ov: 0, prg: 0, homing: false, cycles: 0, tcp: fk(HOME) };
     this.man = { busy: false, done: false };
     this.n = { placed: 0, bad: 0, rejOk: 0, rejNg: 0, fix: 0, snap: 0 };
-    for (let i = 0; i < this.opt.stock; i++) this.make('free', V(CART.x - 0.16 + (i % 3) * 0.16, CART.y + PART.h / 2 + 0.002, CART.z - 0.09 + Math.floor(i / 3) * 0.17));
+    for (let i = 0; i < this.opt.stock; i++) this.make('free', this.seat(i)); this.refill = false;
     this.sense();
   }
   make(where, p, ng = 0) {
@@ -57,6 +57,7 @@ export class Plant {
     this.phys.add(w); this.parts.push(w); if (where === 'free') { this.phys.free(w); w.b.sleep(); }
     return w;
   }
+  seat(i) { return V(CART.x - 0.16 + (i % 3) * 0.16, CART.y + PART.h / 2 + 0.002, CART.z - 0.09 + Math.floor(i / 3) * 0.17); }      // 台車の上の置き場所
   kill(w) { if (!w) return; this.phys.remove(w); this.parts = this.parts.filter((p) => p !== w); for (const h of this.hands) if (h.hold === w) h.hold = null; }
   up(w) { return (w.face === 'y' ? w.h : PART.a) / 2; }             // 置いた面から中心までの高さ
   get full() { return this.pallet.slots.every(Boolean); }
@@ -198,7 +199,16 @@ export class Plant {
       const old = (list, max) => { if (list.length > max) list.sort((a, b) => a.t - b.t)[0].dead = 1; }, free = this.parts.filter((w) => w.where === 'free');
       old(free.filter((w) => inBox(w.p, RED)), 5); old(free.filter((w) => inBox(w.p, FIX)), 4); old(free, 18);
     }
+    if ((this.t * 100 | 0) % 100 === 50) this.tidy();
     if (this.parts.some((w) => w.dead)) for (const w of this.parts.filter((q) => q.dead)) this.kill(w);
+  }
+  /* 片づけ：床に落ちたワークは、しばらくすると台車へ戻る。台車が空になったら補充する */
+  tidy() {
+    const N = this.opt.stock, near = (p, r) => this.hands.some((h) => h.on && Math.hypot(h.p.x - p.x, h.p.y - p.y, h.p.z - p.z) < r), free = this.parts.filter((w) => w.where === 'free');
+    const floor = free.filter((w) => w.p.y < 0.14 && this.t - w.t > 12 && !near(w.p, 0.6)).sort((a, b) => a.t - b.t), old = floor.find((w) => w.ng || this.t - w.t > 45); if (old) { old.dead = 1; return; }
+    if (!N || near({ x: CART.x, y: CART.y + 0.1, z: CART.z }, 0.42)) return; const on = free.filter((w) => inBox(w.p, { ...CART, h: 0.3 })); if (!on.length) this.refill = true; if (on.length >= N) { this.refill = false; return; }
+    let s = -1; for (let i = 0; i < N && s < 0; i++) { const q = this.seat(i); if (!on.some((w) => Math.abs(w.p.x - q.x) < 0.135 && Math.abs(w.p.z - q.z) < 0.135)) s = i; } if (s < 0) return; const w = floor[0];
+    if (w) { w.p = this.seat(s); w.q = Q(); w.t = this.t; w.last = null; this.phys.free(w); this.say('put', { w }); } else if (this.refill && this.parts.length < 28) { const m = this.make('free', this.seat(s)); this.say('put', { w: m }); }
   }
   /* ---------------- ロボット ---------------- */
   slot(n) { const P = PALLET; return V(P.x + ((n % 3) - 1) * P.px + ease(clamp(this.pallet.off, 0, 1)) * P.out, P.top, P.z + (Math.floor(n / 3) - 0.5) * P.pz); }

@@ -23,7 +23,7 @@ export const BOARD = { x: -4.3, z: 0.78, ry: Math.PI / 2, w: 1.96, h: 1.2, y: 1.
 export const CABINET = { x: -4.95, z: -2.45, ry: 0.72 };
 export const HALL = { x0: -8.6, x1: 8.6, z0: -6.9, z1: 5.2, h: 5.4 };
 // 立つ所：[x, z, 向き]（向き0で奥を向く、正で左）
-export const STAND = { start: [-1.25, 0.5, 0], line: [-1.9, -0.3, 0], cart: [-2.5, -0.12, 0], table: [-1.5, 0.02, 0], panel: [-0.22, 0.52, 0], cell: [1.35, 0.95, 0], board: [-3.12, 0.72, Math.PI / 2], cabinet: [-4.1, -1.5, 0.75], back: [0.2, 4.1, 0] };
+export const STAND = { start: [-1.25, 0.2, 0], line: [-1.9, -0.3, 0], cart: [-2.5, -0.12, 0], table: [-1.5, 0.02, 0], panel: [-0.22, 0.52, 0], cell: [1.35, 0.95, 0], board: [-3.12, 0.72, Math.PI / 2], cabinet: [-4.1, -1.5, 0.75], back: [0.2, 4.1, 0] };
 
 const wallBox = (b, t = 0.02) => [
   [b.x, b.y - t / 2, b.z, b.w + 2 * t, t, b.d + 2 * t],

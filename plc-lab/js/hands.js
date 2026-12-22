@@ -28,7 +28,10 @@ class Glove {
     this.g.attributes.position.needsUpdate = this.g.attributes.normal.needsUpdate = true;
   }
   pose(name, dt) { const T = { open: [0.16, 0.12, 0.14, 0.2, 0.2], point: [0.02, 0.92, 0.95, 0.95, 0.8], grab: [0.5, 0.5, 0.52, 0.55, 0.45], fist: [0.92, 0.95, 0.95, 0.95, 0.85] }[name], e = 1 - Math.exp(-dt * 22); let d = 0; for (let i = 0; i < 5; i++) { const v = (T[i] - this.curl[i]) * e; this.curl[i] += v; d += Math.abs(v); } if (d > 0.002) this.bend(this.curl); }
+  /* 素手：本人の指の曲がりを写す */
+  follow(T) { let d = 0; for (let i = 0; i < 5; i++) { const v = T[i] - this.curl[i]; this.curl[i] = T[i]; d += Math.abs(v); } if (d > 0.004) this.bend(this.curl); }
 }
+const FINGER = ['index', 'middle', 'ring', 'pinky'].map((n) => ['metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'tip'].map((p) => `${n}-finger-${p}`)); FINGER.push(['metacarpal', 'phalanx-proximal', 'phalanx-distal', 'tip'].map((p) => 'thumb-' + p));
 
 /* 立てない所：[x0, x1, z0, z1] */
 const BLOCK = SOLIDS.filter((b) => b[1] - b[4] / 2 < 1).map(([x, , z, w, , d, ry]) => { const c = Math.abs(Math.cos(ry || 0)), s = Math.abs(Math.sin(ry || 0)), a = (w * c + d * s) / 2, b = (w * s + d * c) / 2; return [x - a, x + a, z - b, z + b]; });
@@ -37,21 +40,23 @@ export const canStand = (x, z, r = 0.16) => x > HALL.x0 + 0.5 && x < HALL.x1 - 0
 export class Hands {
   constructor(app) {
     this.app = app; const { renderer, scene, rig, mat, shadow } = app; this.list = [0, 1].map((i) => {
-      const h = { i, side: 1, on: false, bare: false, src: null, palm: V(), tip: V(), dir: V().set(0, 0, -1), quat: new THREE.Quaternion(), org: V(), el: V(), last: V(), vel: V(), down: false, n: 0, hold: null, hover: null, far: null, hist: [], offP: V(), offQ: new THREE.Quaternion(), rest: null, x0: false, aim: false, glove: null, pressB: null, uiT: 0 };
+      const h = { i, side: 1, on: false, bare: false, src: null, palm: V(), tip: V(), pin: V(), curl: [0, 0, 0, 0, 0], dir: V().set(0, 0, -1), quat: new THREE.Quaternion(), org: V(), el: V(), last: V(), vel: V(), down: false, n: 0, hold: null, hover: null, far: null, hist: [], offP: V(), offQ: new THREE.Quaternion(), rest: null, x0: false, aim: false, glove: null, pressB: null, uiT: 0 };
       h.pulse = (s, ms) => { const a = h.src?.gamepad?.hapticActuators?.[0]; if (a?.pulse) a.pulse(Math.min(1, s), ms)?.catch?.(() => {}); }; h.aimS = renderer.xr.getController(i); h.gripS = renderer.xr.getControllerGrip(i); h.handS = renderer.xr.getHand(i); rig.add(h.aimS, h.gripS, h.handS);
       h.gl = [new Glove(mat, -1), new Glove(mat, 1)]; for (const g of h.gl) { g.root.visible = false; scene.add(g.root); shadow.add(g.root); }
-      h.joint = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: '#f4f0e4' }), 25); h.joint.visible = false; h.joint.frustumCulled = false; rig.add(h.joint);
       h.aimS.addEventListener('connected', (e) => { h.src = e.data; h.bare = !!e.data.hand; h.side = e.data.handedness === 'left' ? -1 : 1; h.n = 0; h.down = false; h.on = e.data.targetRayMode === 'tracked-pointer'; }); h.aimS.addEventListener('disconnected', () => { this.drop(h); h.src = null; h.on = false; h.down = false; h.n = 0; h.aim = false; });
       const dn = () => { h.n++; h.down = true; }, upf = () => { h.n = Math.max(0, h.n - 1); if (!h.n) h.down = false; }; h.aimS.addEventListener('selectstart', dn); h.aimS.addEventListener('selectend', upf); h.aimS.addEventListener('squeezestart', dn); h.aimS.addEventListener('squeezeend', upf); return h;
     });
-    this.v = V(); this.w = V(); this.q = new THREE.Quaternion(); this.m = new THREE.Matrix4(); this.head = app.head; this.arc = null; this.land = null; this.allT = 0; this.vb = {};
+    this.v = V(); this.w = V(); this.j4 = [V(), V(), V(), V()]; this.q = new THREE.Quaternion(); this.m = new THREE.Matrix4(); this.head = app.head; this.arc = null; this.land = null; this.allT = 0; this.vb = {};
   }
   reset() { for (const h of this.list) { this.drop(h); h.down = false; h.n = 0; h.aim = false; } }
   /* いまの手の位置を読む */
   track(h, dt) {
     if (h.flat) return; if (!h.src || !h.on) { h.on = !!h.src && h.src.targetRayMode === 'tracked-pointer' && h.aimS.visible; if (!h.on) return; }
     h.aimS.updateWorldMatrix(true, false); h.gripS.updateWorldMatrix(true, false); h.org.setFromMatrixPosition(h.aimS.matrixWorld); h.quat.setFromRotationMatrix(this.m.extractRotation(h.aimS.matrixWorld)); h.dir.set(0, 0, -1).applyQuaternion(h.quat); const J = h.bare && h.handS.joints;
-    if (J && J['index-finger-tip'] && J['middle-finger-metacarpal']) { J['index-finger-tip'].getWorldPosition(h.tip); J['middle-finger-metacarpal'].getWorldPosition(h.palm); J['middle-finger-metacarpal'].getWorldQuaternion(h.quat); } else { h.palm.setFromMatrixPosition(h.gripS.matrixWorld); h.tip.copy(h.palm).addScaledVector(h.dir, 0.124).addScaledVector(this.v.set(-0.03 * h.side * Math.cos(1.15), 0.03 * Math.sin(1.15), 0).applyQuaternion(h.quat), 1); }
+    if (J && J['index-finger-tip'] && J['middle-finger-metacarpal']) {
+      const at = (n, o) => J[n].getWorldPosition(o), [a, b, c, d] = this.j4; J['middle-finger-metacarpal'].getWorldQuaternion(h.quat); at('index-finger-tip', h.tip); at('thumb-tip', h.pin).add(h.tip).multiplyScalar(0.5); at('middle-finger-metacarpal', a); at('middle-finger-phalanx-proximal', h.palm).addScaledVector(b.copy(h.palm).sub(a).normalize(), -0.044);
+      FINGER.forEach((n, i) => { at(n[0], a); at(n[1], b); at(n[2], c); at(n[3], d); d.sub(c).normalize(); b.sub(a).normalize(); h.curl[i] = clamp(Math.acos(clamp(b.dot(d), -1, 1)) / (i === 4 ? 1.2 : 2.9), 0, 1); });
+    } else { h.palm.setFromMatrixPosition(h.gripS.matrixWorld); h.tip.copy(h.palm).addScaledVector(h.dir, 0.124).addScaledVector(this.v.set(-0.03 * h.side * Math.cos(1.15), 0.03 * Math.sin(1.15), 0).applyQuaternion(h.quat), 1); }
     this.v.set(h.side * 0.19, -0.28, 0.05).applyAxisAngle(UP, this.app.yaw()).add(this.head).sub(h.palm).normalize(); h.el.copy(h.palm).addScaledVector(this.v, 0.33);
   }
   /* ================= つかめる物 ================= */
@@ -65,7 +70,7 @@ export class Hands {
     return L;
   }
   find(h) {
-    const L = this.things(h), g = this.v.copy(h.palm).addScaledVector(h.dir, h.bare ? 0.03 : 0.06); let best = null, s = 1e9; const reach = h.flat ? 4.6 : 1;
+    const L = this.things(h), g = h.bare ? this.v.copy(h.pin) : this.v.copy(h.palm).addScaledVector(h.dir, 0.06); let best = null, s = 1e9; const reach = h.flat ? 4.6 : 1;
     if (!h.flat) for (const t of L) { const d = g.distanceTo(t.p) - t.r; if (d < 0.05 && d < s) { s = d; best = t; } } if (best) { best.near = true; return best; }
     for (const t of L) { if (!t.far) continue; const q = this.w.copy(t.p).sub(h.org), z = q.dot(h.dir), max = h.flat ? reach : t.far; if (z < 0.05 || z > max) continue; const off = q.addScaledVector(h.dir, -z).length(), lim = t.r * (h.flat ? 1.25 : 0.95) + z * (h.flat ? 0.012 : 0.02); if (off < lim && z + off * 4 < s) { s = z + off * 4; best = t; } }
     return best;
@@ -134,29 +139,31 @@ export class Hands {
   update(dt) {
     const a = this.app, g = a.game, P = g.sim.plant; a.guide.press = a.menu.press = -1;
     for (const h of this.list) {
-      const was = h.wasDown; this.track(h, dt); const ph = P.hands[h.i]; ph.on = h.on && (!h.flat || !!h.touch); if (!h.on) { h.wasDown = false; h.hover = null; h.gl.forEach((q) => { q.root.visible = false; }); h.joint.visible = false; if (h.hold) this.drop(h); continue; }
+      const was = h.wasDown; this.track(h, dt); const ph = P.hands[h.i]; ph.on = h.on && (!h.flat || !!h.touch); if (!h.on) { h.wasDown = false; h.hover = null; h.gl.forEach((q) => { q.root.visible = false; }); if (h.hold) this.drop(h); continue; }
       if (dt > 0) h.vel.copy(h.palm).sub(h.last).divideScalar(Math.max(dt, 0.004)); h.last.copy(h.palm); ph.p.x = h.palm.x + h.dir.x * 0.03; ph.p.y = h.palm.y + h.dir.y * 0.03; ph.p.z = h.palm.z + h.dir.z * 0.03; Object.assign(ph.tip, { x: h.tip.x, y: h.tip.y, z: h.tip.z }); Object.assign(ph.el, { x: h.el.x, y: h.el.y, z: h.el.z });
-      h.near = null; this.screens(h); if (!h.flat) this.sticks(h, dt); if (!h.hold) h.hover = h.aim ? null : this.find(h); const ui = h.uiHit && !(h.hover && h.hover.near);
-      if (h.down && !was) { if (h.hold) { /* もう持っている */ } else if (ui && h.uiHit.k >= 0) { sfx.tap(); h.pulse(0.4, 20); h.uiHit.f(h.uiHit.o.hits[h.uiHit.k].id); } else if (ui) { /* 画面の余白 */ } else if (h.hover && h.hover.near) this.take(h, h.hover); else { const b = this.rayBtn(h); if (b === 'es') { P.es = 1; sfx.relay(a.desk.es[0].at.getWorldPosition(V())); } else if (b) h.pressB = b; else if (h.hover) this.take(h, h.hover); } }
+      h.near = null; this.screens(h); if (!h.flat) this.sticks(h, dt); if (!h.hold) h.hover = h.aim ? null : this.find(h); /* つまむ瞬間は指先が動くので、直前にねらっていた物も覚えておく */ if (h.bare && !h.hold && !h.aim) { if (h.hover?.near && !h.down) { h.pre = h.hover; h.preT = a.time; } else if (h.down && !was && !h.hover?.near && h.pre && a.time - h.preT < 0.25) h.hover = h.pre; } const ui = h.uiHit && !(h.hover && h.hover.near);
+      if (h.down && !was) { if (h.hold) { /* もう持っている */ } else if (ui && h.uiHit.k >= 0) { sfx.tap(); h.pulse(0.4, 20); h.uiHit.f(h.uiHit.o.hits[h.uiHit.k].id); } else if (ui) { /* 画面の余白 */ } else if (h.hover && h.hover.near) this.take(h, h.hover); else { const b = this.rayBtn(h); if (b === 'es') { P.es = 1; sfx.relay(a.desk.es[0].at.getWorldPosition(V())); } else if (b) h.pressB = b; else if (h.hover) this.take(h, h.hover); else if (h.bare && !this.list.some((o) => o.aim)) h.aim = true; } }
       if (!h.down) { h.pressB = null; if (was && h.hold) this.drop(h); } h.wasDown = h.down;
       if (h.hold) { this.carry(h, dt); if (h.hold) { const p = this.w.copy(h.offP).applyQuaternion(h.quat).add(h.palm); h.hist.push({ t: a.time, p: p.clone(), q: h.quat.clone() }); while (h.hist.length > 2 && a.time - h.hist[0].t > 0.09) h.hist.shift(); } }
       /* 浮いた蓋を、手で押しこむ */
       if (!h.hold || h.hold.kind !== 'part') for (const w of P.parts) if (w.ng && w.where !== 'drop') { this.q.set(w.q.x, w.q.y, w.q.z, w.q.w).invert(); for (const q of [h.palm, h.tip]) { const l = this.v.copy(q).sub(w.p).applyQuaternion(this.q); if (Math.abs(l.x) < 0.075 && Math.abs(l.z) < 0.075 && l.y > w.h / 2 - 0.03 && l.y < w.h / 2 + 0.03) { const vy = this.w.copy(h.vel).applyQuaternion(this.q).y; if (vy < -0.1 || (h.flat && h.touch)) { P.snap(w); h.pulse(1, 50); break; } } } }
       this.look(h, dt);
     }
-    this.buttons(dt); a.line.hot = this.hot(0); a.line.hot2 = this.hot(1);
+    this.wrist(); this.buttons(dt); a.line.hot = this.hot(0); a.line.hot2 = this.hot(1);
   }
+  /* 左の手首の「メニュー」に、右の指でさわる */
+  wrist() { const [L, R] = [-1, 1].map((s) => this.list.find((h) => h.side === s && h.on && !h.flat)); if (!L || !R || L === R || L.hold || R.hold) { this.wr = 0; return; } const d = L.gl[0].m.localToWorld(this.v.set(0, 0.04, 0.062)).distanceTo(R.tip); if (d < 0.032 && !this.wr) { this.wr = 1; R.pulse(0.7, 35); this.app.toggleMenu(); } else if (d > 0.07) this.wr = 0; }
   hot(i) { const t = this.list[i].hover; return t && !this.list[i].hold && t.kind === 'part' ? t.w : null; }
   rayBtn(h) { const a = this.app; let best = null, s = 9; const test = (at, r, z, o) => { const c = at.localToWorld(this.v.set(0, 0, z)).sub(h.org), d = c.dot(h.dir); if (d < 0.1 || d > (h.flat ? 5 : 2.6)) return; const off = c.addScaledVector(h.dir, -d).length(); if (off < r + d * (h.flat ? 0.012 : 0.008) && off < s) { s = off; best = o; } }; for (const b of a.desk.btn) test(b.at, b.r, b.h, b); if (!a.game.sim.plant.es) for (const e of a.desk.es) test(e.at, e.r, e.h, 'es'); return best; }
   /* 手の見た目 */
   look(h, dt) {
-    const J = h.bare && h.handS.joints, js = J ? Object.values(J) : []; h.joint.visible = js.length > 0; const g = h.gl[h.side < 0 ? 0 : 1]; h.gl[h.side < 0 ? 1 : 0].root.visible = false; if (js.length) { g.root.visible = false; js.slice(0, 25).forEach((j, i) => { const r = Math.max(0.007, (j.jointRadius || 0.008)); this.m.copy(j.matrix).scale(this.v.set(r, r, r)); h.joint.setMatrixAt(i, this.m); }); h.joint.instanceMatrix.needsUpdate = true; return; }
-    g.root.visible = !h.flat || !!h.show; g.root.position.copy(h.palm); g.root.quaternion.copy(h.quat); let near = !!h.near; if (!near && !h.hold) for (const b of this.app.desk.btn) if (b.at.getWorldPosition(this.v).distanceToSquared(h.tip) < 0.02) { near = true; break; } g.pose(h.hold ? 'grab' : near || h.uiHit || h.flat ? 'point' : h.down ? 'fist' : 'open', dt);
+    const g = h.gl[h.side < 0 ? 0 : 1]; h.gl[h.side < 0 ? 1 : 0].root.visible = false; g.root.visible = !h.flat || !!h.show; g.root.position.copy(h.palm); g.root.quaternion.copy(h.quat); g.m.rotation.z = h.bare ? 0 : -g.side * 1.15; if (h.bare) { g.follow(h.curl); return; } let near = !!h.near; if (!near && !h.hold) for (const b of this.app.desk.btn) if (b.at.getWorldPosition(this.v).distanceToSquared(h.tip) < 0.02) { near = true; break; } g.pose(h.hold ? 'grab' : near || h.uiHit || h.flat ? 'point' : h.down ? 'fist' : 'open', dt);
   }
   /* ================= 歩く・向きを変える ================= */
+  arrive(h) { h.aim = false; this.arc = null; if (this.land) { const to = this.land.clone(); this.app.fade(() => this.app.moveTo(to.x, to.z)); h.pulse(0.4, 25); sfx.step(); } this.land = null; }
   sticks(h) {
-    const pad = h.src?.gamepad, ax = pad?.axes; if (!ax || h.bare) return; const x = ax[2] ?? ax[0] ?? 0, y = ax[3] ?? ax[1] ?? 0, a = this.app, bt = !!(pad.buttons[4]?.pressed || pad.buttons[5]?.pressed); if (bt && !h.bt) a.toggleMenu(); h.bt = bt;
-    if (h.aim) { this.teleport(h); if (Math.hypot(x, y) < 0.35) { h.aim = false; this.arc = null; if (this.land) { const to = this.land.clone(); a.fade(() => a.moveTo(to.x, to.z)); h.pulse(0.4, 25); sfx.step(); } this.land = null; } } else if (y < -0.7 && Math.abs(x) < 0.6 && !this.list.some((o) => o.aim)) h.aim = true;
+    if (h.bare) { if (h.aim) { this.teleport(h); if (!h.down) this.arrive(h); } return; } const pad = h.src?.gamepad, ax = pad?.axes; if (!ax) return; const x = ax[2] ?? ax[0] ?? 0, y = ax[3] ?? ax[1] ?? 0, a = this.app, bt = !!(pad.buttons[4]?.pressed || pad.buttons[5]?.pressed); if (bt && !h.bt) a.toggleMenu(); h.bt = bt;
+    if (h.aim) { this.teleport(h); if (Math.hypot(x, y) < 0.35) this.arrive(h); } else if (y < -0.7 && Math.abs(x) < 0.6 && !this.list.some((o) => o.aim)) h.aim = true;
     const s = Math.abs(x) > 0.7 && !h.aim; if (s && !h.x0) a.turn(x > 0 ? -Math.PI / 6 : Math.PI / 6); h.x0 = s || (h.x0 && Math.abs(x) > 0.4);
   }
   teleport(h) { const p = V().copy(h.org), v = V().copy(h.dir).multiplyScalar(6.6), A = [p.clone()]; this.land = null; for (let i = 0; i < 40 && p.y > 0; i++) { v.y -= 9.8 * 0.04; p.addScaledVector(v, 0.04); A.push(p.clone()); } if (p.y <= 0) { const q = A[A.length - 2], k = q.y / (q.y - p.y); p.lerpVectors(q, p, k).setY(0); A[A.length - 1] = p; if (canStand(p.x, p.z)) this.land = p.clone(); } this.arc = A; }

@@ -36,7 +36,10 @@ export class Guide {
     const g = this.game, u = g.ui, H1 = this.hits = [], but = (id, x, y, w, h, t, o = {}) => { const on = this.press === H1.length; H1.push({ x, y, w, h, id }); c.fillStyle = on ? '#ffe27a' : o.bg || '#ffffff'; rr(c, x, y, w, h, o.r ?? 14); c.fill(); if (o.line) { c.strokeStyle = o.line; c.lineWidth = 4; c.stroke(); } if (t) T(c, t, x + w / 2, y + h / 2 + 2, o.s || 34, on ? ink : o.fg || ink, 'center', w - 20); return on; };
     c.fillStyle = '#eef3ec'; c.fillRect(0, 0, W, H);
     if (u.mode === 'home') {
-      but('open', 0, 0, W, H, '', { bg: C.deep, r: 0 }); T(c, '学習モード', W / 2, 200, 130, '#fff', 'center'); T(c, 'PLCとラダーを、体で学ぶ10課', W / 2, 330, 52, '#ffe9a8', 'center'); c.fillStyle = '#ffd23d'; rr(c, 162, 440, 700, 160, 30); c.fill(); T(c, g.flat ? 'タップで開く' : 'ねらって、トリガーで開く', W / 2, 524, 60, ink, 'center', 640); return;
+      but('open', 0, 0, W, H, '', { bg: C.deep, r: 0 }); const go = (y, h, t, s) => { c.fillStyle = '#ffd23d'; rr(c, 122, y, 780, h, 30); c.fill(); T(c, t, W / 2, y + h / 2 + 4, s, ink, 'center', 700); };
+      if (g.flat) { T(c, '学習モード', W / 2, 200, 130, '#fff', 'center'); T(c, 'PLCとラダーを、体で学ぶ10課', W / 2, 330, 52, '#ffe9a8', 'center'); go(440, 160, 'タップで開く', 60); return; }
+      T(c, '操作のしかた', 44, 56, 48, '#ffe9a8'); const R = g.bare ? [['指をつまむ', 'つかむ・選ぶ'], ['床でつまむ', '離すと、そこへ移動'], ['指さき', 'ふれて押す'], ['左の手首', 'さわると、メニュー']] : [['トリガー', 'つかむ・押す・選ぶ'], ['スティック 前', '床をねらい、戻すと移動'], ['スティック 横', '向きを変える'], ['A・X・手首', 'メニュー']];
+      R.forEach(([a, b], i) => { const y = 104 + i * 98; c.fillStyle = '#f7f6f0'; rr(c, 40, y, 350, 82, 14); c.fill(); T(c, a, 215, y + 44, 44, ink, 'center', 320); T(c, b, 424, y + 44, 48, '#fff', 'left', 570); }); go(528, 156, '学習モードを開く', 68); return;
     }
     if (u.mode === 'list') {
       c.fillStyle = C.deep; c.fillRect(0, 0, W, 108); T(c, '学習モード', 34, 56, 54, '#fff'); T(c, '学びたい所をえらぶ', 350, 58, 34, '#ffe9a8'); const st = Object.keys(g.save.stamp).length; T(c, `${st}／${LESSONS.length}`, W - 190, 58, 44, '#fff', 'right'); but('close', W - 160, 20, 140, 70, 'とじる', { bg: '#cfe0d6', s: 32 });
@@ -63,4 +66,24 @@ export class Menu {
   sync(game) { this.game = game; if (this.m.visible) this.scr.want([this.page, this.press, game.glass, game.sim.rate, game.save.voice, game.opt.sit].join('|')); }
   draw(c) { const R = this.rows(), hh = 88; this.hits = []; c.fillStyle = '#eef3ec'; c.fillRect(0, 0, 640, 800); c.fillStyle = C.deep; c.fillRect(0, 0, 640, 96); T(c, { top: 'メニュー', go: 'どこへ行きますか', reset: '全リセット' }[this.page], 30, 50, 46, '#fff'); let y = 112; if (this.page === 'reset') { c.font = `34px ${FONT}`; wrap(c, 'ワーク・設備・PLC・故障・学習の途中を、すべてはじめの状態に戻します。', 570).forEach((t, i) => T(c, t, 34, 140 + i * 48, 34, ink)); y = 330; } R.forEach(([id, t], i) => { const on = this.press === i; this.hits.push({ x: 24, y, w: 592, h: hh, id }); c.fillStyle = on ? '#ffe27a' : id === 'reset' || id.startsWith('do') ? '#2f7be0' : '#fff'; rr(c, 24, y, 592, hh, 16); c.fill(); c.strokeStyle = '#b9c9bf'; c.lineWidth = 3; c.stroke(); T(c, t, 54, y + hh / 2 + 2, 42, !on && (id === 'reset' || id.startsWith('do')) ? '#fff' : ink); if (id === 'go' || id === 'reset') T(c, '›', 580, y + hh / 2, 56, on || id === 'go' ? ink : '#fff', 'center'); y += hh + 9; }); }
   hit(u, v) { const x = u * 640, y = (1 - v) * 800; return this.hits.findIndex((h) => x > h.x && x < h.x + h.w && y > h.y && y < h.y + h.h); }
+}
+
+/* 視界の上に浮かぶ「やること」の札。案内ロボットや操作盤が見えていないときだけ出る */
+const NW = 1240, NH = 250;
+export class Note {
+  constructor(scene) { this.scr = new Screen(0.62, 0.125, NW, NH, (c) => this.draw(c), { alpha: true }); const m = this.m = this.scr.m; m.visible = false; m.renderOrder = 30; m.material.depthTest = false; m.material.opacity = 0; scene.add(m); this.yaw = 0; this.o = 0; this.turn = false; this.v = new THREE.Vector3(); }
+  /* いま伝えること：[種類, 本文, 補足, それが書いてある画面] */
+  say(app) {
+    const g = app.game, u = g.ui, st = app.desk.st || {}, G = [app.guide.scr.m, 3.6]; if (u.mode === 'lesson') return u.state === 'ok' ? ['ok', '✓ できました', '', G] : ['do', u.do + (u.cnt ? `　${u.cnt.replace('/', ' / ')}` : ''), u.hint || '', G]; if (u.mode !== 'home') return null;
+    const H = [app.desk.hmi.m, 2.4]; if (st.k === 'bad') return ['bad', st.head, st.step ? '操作盤で、黄色の「リセット」を押す' : st.fix, H, [app.desk.andon.m, 7]]; if (st.k === 'idle' && app.desk.num) return ['do', '操作盤で、緑の「起動」を押す', '', H]; return null;
+  }
+  sync(app, dt) {
+    const w = app.menu.m.visible ? null : this.say(app); let show = !!w; if (w) { for (const [m, far] of w.slice(3)) { const d = m.getWorldPosition(this.v).sub(app.head), l = d.length(); if (l < far && d.dot(app.look) / l > 0.8) show = false; } this.w = w; this.scr.want(w.slice(0, 3).join('|')); }
+    this.on = show ? (this.on || 0) + dt : 0; const to = this.on > 0.7 ? 1 : 0; this.o += (to - this.o) * (1 - Math.exp(-dt * 9)); const m = this.m; m.visible = this.o > 0.03; m.material.opacity = this.o; if (!m.visible) { this.yaw = app.yaw(); return; }
+    let a = app.yaw() - this.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) > 0.42) this.turn = true; if (this.turn) { this.yaw += a * (1 - Math.exp(-dt * 5)); if (Math.abs(a) < 0.04) this.turn = false; } const h = app.head; m.position.set(h.x - Math.sin(this.yaw) * 1.1, h.y + 0.27, h.z - Math.cos(this.yaw) * 1.1); m.lookAt(h);
+  }
+  draw(c) {
+    const [k, t, s] = this.w; c.clearRect(0, 0, NW, NH); const hh = s ? NH - 8 : 160, y0 = NH - hh - 4; c.fillStyle = { do: '#ffd23d', ok: '#1e8a55', bad: '#b3231a' }[k]; rr(c, 4, y0, NW - 8, hh, 26); c.fill(); const f = k === 'do' ? ink : '#fff'; let x = 44; if (k === 'do') { c.strokeStyle = ink; c.lineWidth = 6; c.strokeRect(44, y0 + 52, 54, 54); x = 128; }
+    T(c, t, x, y0 + 82, 68, f, 'left', NW - x - 40); if (s) { c.fillStyle = '#fbfaf3'; rr(c, 14, y0 + 148, NW - 28, hh - 158, 18); c.fill(); T(c, s, 44, y0 + 148 + (hh - 158) / 2 + 2, 50, k === 'bad' ? ink : '#8a2f0b', 'left', NW - 88); }
+  }
 }

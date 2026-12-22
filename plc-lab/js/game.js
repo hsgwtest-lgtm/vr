@@ -47,10 +47,11 @@ export class Game {
     this.ui = { mode: 'lesson', L: A.L, k: A.k, n: A.L.steps.length, say: s.say, do: s.do, at: s.at, look: s.look, state: 'do' };
     this.mark(); this.say('step', { say: s.say, do: s.do });
   }
-  /* とばす：組み立ての歩なら、答えを差してから進む */
+  /* とばす：組み立ての歩なら答えを差し、メガネの歩ならかけてから進む */
   skip() {
     const A = this.lesson; if (!A) return; if (A.state === 'end') return;
     if (this.board.mode === 'build' && !this.board.right) { this.board.solve(); this.board.write(); }
+    if (A.step.look === 'glass') this.glass = true;
     A.state = 'ok'; A.ok = 0.6; this.ui.state = 'ok'; this.mark();
   }
   quit(mode = 'list') { const had = !!this.lesson; this.stop(); if (had) { this.sim.reset(true); this.board.monitor(); } this.say('quit'); this.ui = { mode }; this.mark(); }

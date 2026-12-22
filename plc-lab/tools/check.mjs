@@ -72,6 +72,10 @@ test('横倒しのワークは、背が高いので排出される', () => { con
 test('2段に重ねると、不良として排出される', () => { const s = make(), w = waitSeg(s, 0.65, 0.8, 0), o = s.plant.parts.find((p) => p.where === 'free'); s.plant.grab(o, 0); Object.assign(o.p, { x: w.p.x + 0.01, y: w.p.y + 0.125, z: w.p.z }); s.plant.release(0, { x: BELT.v, y: 0, z: 0 }); run(s, () => w.where === 'slide', 9000, '排出されない'); });
 test('ベルトの横に置くと、床へ落ちる', () => { const s = make(), w = waitSeg(s, 0.9, 1.3); s.plant.grab(w, 0); Object.assign(w.p, { x: -1.9, y: 1.1, z: -0.5 }); s.plant.release(0); s.run(2500); ok(w.p.y < 0.09 && w.p.y > 0.03, 'y=' + w.p.y); });
 test('赤箱に、はじいた不良品がたまる', () => { const s = make(); s.run(100000); const k = s.plant.parts.filter((w) => w.where === 'free' && Math.abs(w.p.x - RED.x) < RED.w / 2 && Math.abs(w.p.z - RED.z) < RED.d / 2 && w.p.y > RED.y).length; ok(k >= 3 && k <= 6, k + '個'); });
+test('床に落ちたワークは、しばらくすると台車へ戻る', () => {
+  const s = make(), P = s.plant, cart = () => P.parts.filter((w) => w.where === 'free' && Math.abs(w.p.x + 3.12) < 0.27 && Math.abs(w.p.z + 0.42) < 0.23 && w.p.y > 0.72).length; ok(cart() === 5, 'はじめは5個のはず');
+  for (let i = 0; i < 2; i++) { const w = P.parts.find((q) => q.where === 'free' && q.p.y > 0.72); P.grab(w, 0); Object.assign(w.p, { x: -2.2 + i * 0.4, y: 0.5, z: 0.4 }); P.release(0, { x: 0, y: 0, z: 0 }); s.run(1500); } ok(cart() === 3, '3個のはずが' + cart()); s.run(9000); ok(cart() === 3, '早すぎる'); s.run(9000); ok(cart() === 5, '戻らない：' + cart()); noAlarm(s, 20000, '片づけのあと');
+});
 test('全リセットで、はじめに戻る', () => { const s = make(); s.plant.es = 1; s.plant.door = 1; s.plant.cut.X10 = 1; s.run(500); s.reset(false); s.run(200); ok(s.on('M0') && !s.on('M1') && !s.on('M90') && !s.plant.parts.some((w) => w.where === 'belt') && s.word('D0') === 0, '戻らない'); s.press('X0'); noAlarm(s, 90000, '再スタート'); ok(s.plant.n.placed > 8, '積まれない'); });
 test('手動では、白ボタンを押す間だけベルトが動く', () => { const s = make(); s.set('X4', 0); s.run(500); ok(!s.on('M1') && Math.abs(s.plant.v) < 1e-6, '自動が切れない'); s.set('X3', 1); s.run(500); ok(s.plant.v > 0.2, '動かない'); s.set('X3', 0); s.run(500); ok(Math.abs(s.plant.v) < 1e-6, '止まらない'); });
 
@@ -102,6 +106,9 @@ for (const L of LESSONS) test(`学習${L.id}「${L.title}」を最後まで進�
   const g = new Game(); g.enter(); g.start(L.id);
   L.steps.forEach((s, k) => { ok(g.lesson.k === k, `${k + 1}歩目に来ない`); go(g, 0.6); act[`${L.id}-${k + 1}`](g); nextStep(g, k, 45); });
   ok(g.lesson.state === 'end' && g.save.stamp[L.id], '終わらない'); g.quit(); ok(g.on('M2') && g.board.mode === 'watch', '元の工場に戻らない');
+});
+test('台車が空になったら、補充される', () => {
+  const g = new Game(); g.enter(); g.start(5); const P = g.sim.plant, cart = () => P.parts.filter((w) => w.where === 'free' && Math.abs(w.p.x + 3.12) < 0.27 && Math.abs(w.p.z + 0.42) < 0.23 && w.p.y > 0.72); for (const w of cart()) P.kill(w); ok(!cart().length, '空にならない'); go(g, 8); ok(cart().length === 5, '補充されない：' + cart().length); go(g, 5); ok(cart().length === 5, '増えすぎ');
 });
 test('どの課も「とばす」だけで最後まで行ける', () => { for (const L of LESSONS) { const g = new Game(); g.enter(); g.start(L.id); for (let i = 0; i < 40 && g.lesson.state !== 'end'; i++) { g.skip(); go(g, 1); } ok(g.lesson.state === 'end', L.id + '課'); } });
 test('学習の途中で全リセットしても、はじめに戻る', () => { const g = new Game(); g.enter(); g.start(10); go(g, 2); g.resetAll(true); go(g, 0.5); ok(!g.lesson && g.on('M0') && !g.sim.plant.tape.X10 && !Object.keys(g.save.stamp).length && g.board.mode === 'watch', '残っている'); btn(g, 'X0'); go(g, 60); ok(!g.on('M90') && g.sim.plant.n.placed > 3, '動かない'); });
