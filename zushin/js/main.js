@@ -12,10 +12,11 @@ import { FLOOR } from './cockpit-model.js';
 import { buildFx } from './fx.js';
 import { buildCombat } from './combat.js';
 import { buildBase, HOME, STAND } from './base.js';
+import { chickFx } from './chick.js';
 import { buildGame, newState } from './game.js';
 import { buildPad } from './pad.js';
 import { LINES } from './lines.js';
-import { startSound, pauseSound, setListener, setRoom, voiceLevel, sfx } from './sound.js';
+import { startSound, pauseSound, setListener, setMouth, setRoom, voiceLevel, sfx } from './sound.js';
 
 const $ = (id) => document.getElementById(id), V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, UP = new V3(0, 1, 0), HAND = 1 / 23;      // 自分の手は、ロボの手の23分の1
 const tick = () => new Promise((r) => setTimeout(r)), bar = (k, t) => { $('load').style.setProperty('--k', k); if (t) $('note').textContent = t; };
@@ -23,7 +24,7 @@ const tick = () => new Promise((r) => setTimeout(r)), bar = (k, t) => { $('load'
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation(1); renderer.info.autoReset = false; $('view').prepend(renderer.domElement);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(70, 1, 0.04, 2400), rig = new THREE.Group(); rig.add(camera); scene.add(rig);      // rig = 自分のいる部屋。ロボに乗っている間は操縦席に重なって動く
 const S = newState(), pads = [null, null], pulse = (i, s, ms) => { const a = pads[i]?.source?.gamepad?.hapticActuators?.[0]; if (a?.pulse) a.pulse(Math.min(1, s), ms)?.catch?.(() => {}); };
-const W = { scene, renderer, S, pulse, sound: startSound, eyeW: new V3(), inXR: () => renderer.xr.isPresenting, hands: [0, 1].map(() => ({ on: false, o: new V3(), d: new V3(0, 0, -1) })), lasers: [0, 1].map(() => ({ on: false, o: new V3(), d: new V3(0, 0, -1), trig: false })) };
+const W = { scene, camera, renderer, S, pulse, sound: startSound, eyeW: new V3(), inXR: () => renderer.xr.isPresenting, hands: [0, 1].map(() => ({ on: false, o: new V3(), d: new V3(0, 0, -1) })), lasers: [0, 1].map(() => ({ on: false, o: new V3(), d: new V3(0, 0, -1), trig: false })), touch: [0, 1].map(() => ({ on: false, tip: new V3(), palm: new V3(), grip: false })), nearChick: [false, false] };
 
 let shS, shD, shC, bank, clock = 0, frameN = 0, cityT = 0;
 async function build() {
@@ -31,9 +32,9 @@ async function build() {
   const mat = lit({ RIM: 1 }), cab = lit({ CAB: 1 }), one = new THREE.Matrix4(); bank = new Bank(scene); Object.assign(W, { mat, bank });
   bar(0.15); await tick(); const city = W.city = buildCity(scene), town = W.town = buildTown(scene, city); bar(0.35); await tick(); const air = W.air = buildAir(scene); air.gull.material = city.std;
   const R = W.R = buildRobot(scene, bank, mat, cab); for (const k in R.geo) { bakeAO(renderer, [[R.geo[k], one]], { dirs: 32 }); if (/palm|finger|cuff/.test(k)) bank.add('h_' + k, R.geo[k], k[0] === 'f' ? 10 : k === 'cuff' ? 2 : 1, mat); } R.ground = (x, z) => ground(x, z);
-  bar(0.55); await tick(); const cockpit = W.cockpit = buildCockpit(R.eye, bank, cab, city), [shell, desks, floor] = cockpit.parts; R.cockpit = cockpit;
+  bar(0.55); await tick(); const cockpit = W.cockpit = buildCockpit(R.eye, bank, cab, city, W), [shell, desks, floor] = cockpit.parts; R.cockpit = cockpit;
   bakeAO(renderer, [[shell.geometry, one], [desks.geometry, one], [floor.geometry, one.clone().makeTranslation(0, FLOOR, 0)]], { dirs: 64, res: 512, low: -0.75, min: 0.03, gain: 2.4, pow: 0.8, eps: 0.004, weight: (d) => (d.y > 0 ? 1 : 0.55) }); cockpit.group.traverse((o) => { if (o.isMesh && !o.material.transparent) o.renderOrder = -10; });
-  bar(0.75); await tick(); W.fx = buildFx(scene, bank, R.root); W.K = buildKaiju(bank, mat, W.fx, city); W.K.bake(renderer); bar(0.9); await tick(); W.combat = buildCombat(W); W.base = buildBase(W);
+  bar(0.75); await tick(); W.fx = buildFx(scene, bank, R.root); chickFx(bank); W.K = buildKaiju(bank, mat, W.fx, city); W.K.bake(renderer); bar(0.9); await tick(); W.combat = buildCombat(W); W.base = buildBase(W);
   city.onEvent = (type, b) => { const v = new V3(b.x, 2, b.z); if (type !== 'collapse') return; W.fx.dust(v, 12, 4.6, b.w * 0.9); W.fx.debris(v.setY(b.h * 0.55), [b.col, '#8d8578', '#5d5a60'], 20, 9, 1.2); sfx.crumble(v); };
   shS = new Shadow(2048, 215, 130, 900, STATIC, 'uShS', 'uSM'); shD = new Shadow(1536, 35, 35, 240, CAST, 'uShD', 'uDM'); shC = new Shadow(512, 1.7, 1.7, 7, CABIN, 'uShC', 'uCM');
   camera.add(veil); W.view = view; W.game = buildGame(W); W.pad = buildPad(W, renderer.domElement); W.game.menu(); warm(); bar(1);
@@ -62,7 +63,7 @@ for (let i = 0; i < 2; i++) {
   const aim = renderer.xr.getController(i), grip = renderer.xr.getControllerGrip(i); rig.add(aim, grip); const pad = { aim, grip, source: null, side: i, hold: false, press: false };
   aim.addEventListener('connected', (e) => { pad.source = e.data; pad.side = e.data.handedness === 'left' ? 0 : 1; pads[pad.side] = pad; });
   aim.addEventListener('disconnected', () => { if (pads[pad.side] === pad) pads[pad.side] = null; pad.source = null; pad.hold = false; W.combat?.release(pad.side); });
-  aim.addEventListener('selectstart', () => { pad.press = true; W.combat?.press(pad.side); }); aim.addEventListener('selectend', () => W.combat?.release(pad.side)); aim.addEventListener('squeezestart', () => { pad.hold = true; }); aim.addEventListener('squeezeend', () => { pad.hold = false; });
+  aim.addEventListener('selectstart', () => { pad.press = true; if (!W.nearChick[pad.side]) W.combat?.press(pad.side); }); aim.addEventListener('selectend', () => W.combat?.release(pad.side)); aim.addEventListener('squeezestart', () => { pad.hold = true; }); aim.addEventListener('squeezeend', () => { pad.hold = false; });
 }
 const input = { move: 0, turn: 0, headL: new V3(0, EYE, 0), hands: [0, 1].map(() => ({ present: false, posL: new V3(), quatL: new THREE.Quaternion(), aimL: new V3(0, 0, -1), grip: false, trig: false })) }, gloves = [0, 1].map(() => ({ on: false, M: new THREE.Matrix4(), curl: [0.3, 0.3, 0.3, 0.3, 0.3], tip: { p: new V3(), was: new V3(), slow: true, chick: 0 } })), tips = [null, null];
 const dead = (x) => (Math.abs(x) < 0.14 ? 0 : (x - Math.sign(x) * 0.14) / 0.86), q = new THREE.Quaternion(), v = new V3(), w = new V3(), sc = new V3().setScalar(HAND);
@@ -79,10 +80,11 @@ function readXR(dt) {
 function hands(dt) {
   const xr = renderer.xr.isPresenting, menu = S.mode === 'menu' || S.mode === 'result';
   for (let i = 0; i < 2; i++) {
-    const p = pads[i], g = gloves[i], h = W.hands[i], l = W.lasers[i], c = input.hands[i]; tips[i] = null; l.on = false; l.trig = false;
-    if (!xr) { h.on = S.mode === 'play'; h.o.copy(W.eyeW); camera.getWorldDirection(h.d); g.on = false; continue; } h.on = c.present; if (!c.present) continue;
+    const p = pads[i], g = gloves[i], h = W.hands[i], l = W.lasers[i], c = input.hands[i]; tips[i] = null; l.on = false; l.trig = false; const tc = W.touch[i];
+    if (!xr) { W.nearChick[i] = false; h.on = S.mode === 'play'; h.o.copy(W.eyeW); camera.getWorldDirection(h.d); g.on = false; continue; } h.on = c.present; tc.on = c.present; W.nearChick[i] = false; if (!c.present) continue;
     p.aim.getWorldPosition(h.o); h.d.set(0, 0, -1).applyQuaternion(p.aim.getWorldQuaternion(q)); p.grip.getWorldPosition(v); handQuat(p.grip.getWorldQuaternion(q), i, q); g.M.compose(v, q, sc);
-    const s = i ? 1 : -1, k = g.curl[0]; w.set(-0.84 * s, 0.12 - k * 1.7, -3.1 + k * 1.5).applyMatrix4(g.M); g.tip.slow = w.distanceTo(g.tip.was) < Math.max(0.02, dt * (S.mode === 'play' ? 1.1 : 2.2)); g.tip.was.copy(w); g.tip.p.copy(w); if (!R_busy(i)) tips[i] = g.tip; l.on = menu; l.o.copy(h.o); l.d.copy(h.d); l.trig = menu && p.press; p.press = false;
+    const s = i ? 1 : -1, k = g.curl[0]; w.set(-0.84 * s, 0.12 - k * 1.7, -3.1 + k * 1.5).applyMatrix4(g.M); g.tip.slow = w.distanceTo(g.tip.was) < Math.max(0.02, dt * (S.mode === 'play' ? 1.1 : 2.2)); g.tip.was.copy(w); g.tip.p.copy(w); if (!R_busy(i)) tips[i] = g.tip; /* ひよこに近い手は、光の線を消して、さわる・つまむ手になる */
+    const pet = (menu ? W.base : W.cockpit).chick; tc.tip.copy(g.tip.p); tc.palm.set(0, -0.2, -0.9).applyMatrix4(g.M); const near = Math.min(pet.pos(w).distanceTo(tc.palm), w.distanceTo(tc.tip)); W.nearChick[i] = near < (menu ? 0.24 : 0.15); tc.grip = c.grip || (c.trig && W.nearChick[i]) || (tc.grip && c.trig); l.on = menu && !W.nearChick[i] && !tc.grip; l.o.copy(h.o); l.d.copy(h.d); l.trig = l.on && p.press; p.press = false;
   }
 }
 const R_busy = (i) => W.R.fists[i].charging;
@@ -99,7 +101,7 @@ function step(dt) {
   if (xr && aboard) R.fists.forEach((f, i) => { weight[i] -= dt; if (f.lag > 4.5 && weight[i] <= 0 && f.hitT > 0.2) { weight[i] = 0.07; pulse(i, Math.min(0.24, f.lag * 0.016), 18); } });      // 腕の重さを、小さなふるえで返す
   city.update(dt, fx.smoke); town.update(dt, aboard || S.mode !== 'boot' ? R : null, K.list, W.eyeW, S.show); air.update(dt, W.eyeW); veil.material.opacity = fade.k = clamp(fade.k + Math.sign(fade.to - fade.k) * Math.min(Math.abs(fade.to - fade.k), dt * fade.sp), 0, 1); veil.visible = fade.k > 0.004;
   if (!aboard) { R.toLocal(W.eyeW, v).sub(R.eye.position).normalize(); R.gaze.lerp(v.set(clamp(v.x * 1.4, -1, 1), clamp(v.y * 1.2, -1, 1), v.z), Math.min(1, dt * 3)); blinkT -= dt; if (blinkT < -0.16) blinkT = 1.6 + Math.random() * 3.4; R.blink = blinkT < 0 ? Math.abs(blinkT + 0.08) / 0.08 : 1; }
-  bank.begin(); const talk = voiceLevel(); if (aboard) { cockpit.talk(talk); cockpit.update(dt, R, S, K.list, game.goal, input.move, input.turn); } else base.talk(talk); R.pose(clock); K.draw(clock); combat.draw(bank, clock); base.draw(bank); fx.draw(W.eyeW, R.fists); if (xr) gloves.forEach((g, i) => { if (!g.on || (aboard && R.guardK > 0.45)) return; const pre = aboard ? 'g_' : 'h_'; drawHand(bank, pre, i, g.M, g.curl, 0, 1, 0.35 + R.fists[i].charge * 1.5); bank.put(pre + 'cuff', g.M); }); bank.end();
+  bank.begin(); const talk = voiceLevel(); setMouth((aboard ? cockpit : base).chick.pos(v)); if (aboard) { cockpit.talk(talk); cockpit.update(dt, R, S, K.list, game.goal, input.move, input.turn); } else base.talk(talk); R.pose(clock); K.draw(clock); combat.draw(bank, clock); base.draw(bank); fx.draw(W.eyeW, R.fists); if (xr) gloves.forEach((g, i) => { if (!g.on || (aboard && R.guardK > 0.45)) return; const pre = aboard ? 'g_' : 'h_'; drawHand(bank, pre, i, g.M, g.curl, 0, 1, 0.35 + R.fists[i].charge * 1.5); bank.put(pre + 'cuff', g.M); }); bank.end();
   camera.getWorldDirection(v); setListener(W.eyeW, v, w.set(0, 1, 0).applyQuaternion(camera.getWorldQuaternion(q)));
 }
 /* ---- 影：町は変わったときだけ、ロボと怪獣は毎回、操縦席は1回おき ---- */
@@ -110,9 +112,10 @@ function shadows(dt) {
 /* 重いときの自動調整：コマ落ちが続いたら影の更新を減らし、次にVRへ入るときの解像度も少し下げる */
 let heavy = 0, slowT = 0, avg = 1 / 72; const SCALE = 'zushin-scale'; let scale = 1; try { scale = clamp(+localStorage.getItem(SCALE) || 1, 0.8, 1); } catch { /* 保存できない端末 */ } renderer.xr.setFramebufferScaleFactor(scale);
 function watch(dt) { if (!renderer.xr.isPresenting || S.mode !== 'play' || dt <= 0 || dt > 0.045) return; avg += (dt - avg) * 0.02; slowT = avg > 1 / 63 ? slowT + dt : Math.max(0, slowT - dt * 2); if (slowT < 4) return; slowT = 0; if (heavy < 1) heavy = 1; else if (scale > 0.81) { scale -= 0.1; try { localStorage.setItem(SCALE, scale.toFixed(2)); } catch { /* 保存できない端末 */ } heavy = 2; } }
-let last = 0, paused = false, session = null, ready = false;
+let last = 0, paused = false, session = null, ready = false, failed = false;
 function frame(ms) {
-  const dt = clamp((ms - last) / 1000, 0, 0.05); last = ms; if (!ready) return; if (renderer.xr.isPresenting && recenterIn > 0 && renderer.xr.getCamera().cameras.length && --recenterIn === 0) recenter(true); renderer.info.reset(); if (!paused) { step(dt); shadows(dt); watch(dt); } renderer.render(scene, camera); if (!renderer.xr.isPresenting) hud();
+  const dt = clamp((ms - last) / 1000, 0, 0.05); last = ms; if (!ready) return; if (renderer.xr.isPresenting && recenterIn > 0 && renderer.xr.getCamera().cameras.length && --recenterIn === 0) recenter(true); renderer.info.reset(); if (!paused) { try { step(dt); } catch (e) { if (!failed) console.error(e); failed = true; } shadows(dt); watch(dt); }      // どこかで失敗しても、ゴーグルの映像は止めない
+  renderer.render(scene, camera); if (!renderer.xr.isPresenting) hud();
 }
 
 /* ---- ゴーグルなしのときの表示 ---- */

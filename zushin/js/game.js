@@ -55,9 +55,9 @@ export function buildGame(W) {
   function plaza(kind) {
     clear(); S.mode = kind; S.locked = locked(S.index); city.reset(); town.evacuate(false); sky('hero'); R.reset(STAND.x, STAND.z, Math.PI); R.locked = true; R.inside = false; town.crowd('stage', R); setMusic(0); base.show(kind); view.plaza();
   }
-  function menu(back) { S.won = false; plaza('menu'); view.fade(0, 0.7); later(0.7, () => { speak(!S.hello ? 'hello' : back ? 'back' : 'm' + S.index); S.hello = true; }); }
-  function pick(d) { S.index = (S.index + d + STAGES.length) % STAGES.length; S.stage = STAGES[S.index]; S.locked = locked(S.index); base.show('menu'); speak(S.locked ? 'locked' : 'm' + S.index); sfx.page(); }
-  function launch(i) { if (S.mode === 'launch') return; S.mode = 'launch'; S.index = i; S.stage = STAGES[i]; speak('go'); sfx.horn(); sfx.cheer(2.4); base.cheer(); S.show = 1; later(1.0, () => view.fade(1, 0.45)); later(1.6, () => begin(i)); }
+  function menu(back) { S.won = false; plaza('menu'); view.fade(0, 0.7); later(0.7, () => { base.say(!S.hello ? 'hello' : back ? 'back' : 'm' + S.index, true); S.hello = true; }); }
+  function pick(d) { S.index = (S.index + d + STAGES.length) % STAGES.length; S.stage = STAGES[S.index]; S.locked = locked(S.index); base.show('menu'); base.say(S.locked ? 'locked' : 'm' + S.index, true); sfx.page(); }
+  function launch(i) { if (S.mode === 'launch') return; S.mode = 'launch'; S.index = i; S.stage = STAGES[i]; base.say('go', true); sfx.horn(); sfx.cheer(2.4); base.cheer(); S.show = 1; later(1.0, () => view.fade(1, 0.45)); later(1.6, () => begin(i)); }
   function begin(i) {
     clear(); const st = STAGES[i]; Object.assign(S, { index: i, stage: st, mode: 'play', score: 0, combo: 0, comboT: 9, most: st.most, wave: 0, won: false, record: false, stars: 0, got: 0, city: 100, show: 0, line: '', pict: st.foe, now: null, of: 0, left: 0, stats: { kills: 0, blocks: 0, just: 0, hits: 0, rocket: 0, chain: 0 } });
     base.hide(); city.reset(); sky(st.time); town.crowd(''); town.evacuate(false); R.reset(st.start[0], st.start[1], 0); R.locked = false; R.inside = true; tipAt = {}; first = {}; time = playT = 0; lastTell = -9; cockpit.reboot(); sfx.boot(); setMusic(st.music); view.cockpit(); view.fade(0, 0.8);
@@ -70,14 +70,14 @@ export function buildGame(W) {
     setMusic(-1); S.show = won ? 1 : 0; if (won) { sfx.win(); sfx.cheer(5); town.crowd('feet', R); town.evacuate(false); cockpit.cheer(); S.line = 'clear'; S.pict = 'clear'; if (i && !st.endless && i !== 5) { talk(LINES.clear, 3.5); later(0.9, () => speak('clear')); } } else sfx.lose();
     later(won ? 5.2 : 2.4, () => view.fade(1, 0.6)); later(won ? 5.9 : 3.1, report);
   }
-  function report() { const keep = [S.hp, S.city]; plaza('result'); [S.hp, S.city] = keep; S.show = S.won ? 1 : 0; view.fade(0, 0.7); later(0.9, () => { speak(!S.won ? 'lose' : S.stars === 3 ? 'star3' : S.record ? 'best' : 'win'); if (S.won) for (let i = 0; i < S.stars; i++) later(0.25 + i * 0.3, () => sfx.ding(3 + i * 2)); }); }
+  function report() { const keep = [S.hp, S.city]; plaza('result'); [S.hp, S.city] = keep; S.show = S.won ? 1 : 0; view.fade(0, 0.7); later(0.9, () => { base.say(!S.won ? 'lose' : S.stars === 3 ? 'star3' : S.record ? 'best' : 'win', true); if (S.won) for (let i = 0; i < S.stars; i++) later(0.25 + i * 0.3, () => sfx.ding(3 + i * 2)); }); }
   function down(reason) { S.mode = 'down'; S.reason = reason; R.locked = true; combat.clear(); sfx.alarm(); sfx.power(); cockpit.setAlarm(true); talk(LINES.down, 3); speak('down'); later(2.8, () => finish(false, reason)); }
   function quit() { if (S.mode !== 'play') return; S.mode = 'launch'; R.locked = true; speak('quit'); talk(LINES.quit, 2); view.fade(1, 0.6); later(0.75, () => menu(true)); }
   function horn() { if (hornT > 0) return; hornT = 6; sfx.horn(); pulse(0, 0.6, 200); pulse(1, 0.6, 200); const n = K.panic(R.pos, 80); town.thump(R.pos, 0.8); if (n) fx.ring(v.copy(R.pos).setY(1), 60, '#ffe08a', 0.9, 0.5); }
 
   /* 出撃台のボタン。0=左 1=まん中 2=右 */
   function press(i) {
-    if (S.mode === 'menu') { if (i === 1) { if (!S.locked) launch(S.index); else { sfx.empty(); speak('locked'); } } else pick(i ? 1 : -1); } else if (S.mode === 'result') { if (i === 2) { if (S.next) { S.index++; S.stage = STAGES[S.index]; } menu(); } else if (S.next && i === 1) launch(S.index + 1); else launch(S.index); }
+    if (S.mode === 'menu') { if (i === 1) { if (!S.locked) launch(S.index); else { sfx.empty(); base.say('locked', true); } } else pick(i ? 1 : -1); } else if (S.mode === 'result') { if (i === 2) { if (S.next) { S.index++; S.stage = STAGES[S.index]; } menu(); } else if (S.next && i === 1) launch(S.index + 1); else launch(S.index); }
   }
 
   function update(dt, tips) {
@@ -92,7 +92,7 @@ export function buildGame(W) {
       if (R.hp <= 0) return down('機体が動かなくなった'); if (S.city <= 0) { speak('lost'); talk(LINES.lost, 3); return finish(false, '町を守れなかった'); }
       if (R.hp < 35 && !first.low) { first.low = tip('low', 0) ? 1 : 0; cockpit.setAlarm(true); if (first.low) sfx.alarm(); } if (R.hp >= 35) { cockpit.setAlarm(false); first.low = 0; } if (S.city < 45 && !first.town) first.town = tip('town', 0) ? 1 : 0;
       if (script && wait && wait()) step();
-      if (S.mode === 'play') { const p = cockpit.poke(tips, dt); if (p === 'horn') horn(); else if (p === 'quit') quit(); else if (p === 'chick') { sfx.peep(); tip('poke', 9); } }
+      if (S.mode === 'play') { const p = cockpit.poke(tips, dt); if (p === 'horn') horn(); else if (p === 'quit') quit(); }
     } else if (S.mode === 'down' && Math.random() < dt * 9) { R.eye.localToWorld(v.set((Math.random() - 0.5) * 1.2, -0.3, -0.85)); fx.sparks(v, 7, 2, '#ffd36a', 0.035); sfx.spark(); }
     const boss = K.list.find((k) => k.boss && k.alive && k.state !== 'down'); S.foe = boss ? { k: boss.type === 'nushi' && boss.phase === 1 ? boss.ws.reduce((s, q) => s + (q.tag === 'crystal' ? Math.max(0, q.hp) : 0), 0) / 36 : Math.max(0, boss.hp / boss.max), stun: boss.state === 'stun', name: boss.name } : null; if ((boss?.name || '') !== S.foeN) { S.foeN = boss?.name || ''; cockpit.foeName(S.foeN); }
     S.hp = R.hp; S.energy = R.energy; drawT -= dt; if (drawT <= 0) { drawT = 0.2; cockpit.monitor(missionKey(S), drawMission(S)); }
