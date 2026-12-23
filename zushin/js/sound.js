@@ -1,116 +1,73 @@
-// 音はすべてその場で合成する。怪獣や足音は、鳴った場所の方向から聞こえる
-let ctx = null, master, music, noise, servo, servoGain, servoF, level = 0, step = 0, nextT = 0;
+// 音：効果音はその場で合成し、鳴った場所の方向から聞かせる。音楽は music/、隊長の声は voice/ の録音
+let ctx = null, master, outside, room, echo, tunes, talk, noise, servo, engine, ana, level = 0;
+const now = () => ctx.currentTime, R = Math.random;
 
 export function startSound() {
-  if (ctx) { ctx.resume(); return; }
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
-  ctx = new AC();
-  const comp = ctx.createDynamicsCompressor();
-  master = ctx.createGain(); master.gain.value = 0.75;
-  master.connect(comp).connect(ctx.destination);
-  music = ctx.createGain(); music.gain.value = 0.38; music.connect(master);
-  noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-  const d = noise.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  // 腕のモーター音（腕の速さで高さと大きさが変わる）
-  servo = ctx.createOscillator(); servo.type = 'sawtooth'; servo.frequency.value = 80;
-  servoF = ctx.createBiquadFilter(); servoF.type = 'bandpass'; servoF.Q.value = 4; servoF.frequency.value = 400;
-  servoGain = ctx.createGain(); servoGain.gain.value = 0;
-  servo.connect(servoF).connect(servoGain).connect(master); servo.start();
-  setInterval(schedule, 60);
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC({ latencyHint: 'interactive' });
+  const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 5; lim.attack.value = 0.002; lim.release.value = 0.16; const clip = ctx.createWaveShaper(), cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = (i - 512) / 512; cv[i] = Math.tanh(x * 1.25) / Math.tanh(1.25) * 0.94; } clip.curve = cv; master = gain(0.62); master.connect(lim).connect(clip).connect(ctx.destination);      // 最後に、割れる手前でなめらかにおさえる
+  room = ctx.createBiquadFilter(); room.type = 'lowpass'; room.frequency.value = 18000; outside = gain(0.62); room.connect(outside).connect(master);         // 操縦席の中では、外の音がすこしこもる
+  /* 町にはね返る音。大きな音だけを送る */
+  echo = gain(0.32); const d = ctx.createDelay(1), f = ctx.createBiquadFilter(), fb = gain(0.34); d.delayTime.value = 0.27; f.type = 'lowpass'; f.frequency.value = 900; echo.connect(d).connect(f).connect(fb).connect(d); f.connect(room);
+  tunes = gain(0.0001); tunes.connect(master); tunes.gain.value = 1; talk = gain(2.1); ana = ctx.createAnalyser(); ana.fftSize = 512; talk.connect(ana).connect(master);
+  noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const n = noise.getChannelData(0); for (let i = 0; i < n.length; i++) n[i] = R() * 2 - 1;
+  /* 腕のモーター：速さで高さと大きさが変わる ／ 操縦席のエンジン */
+  const so = ctx.createOscillator(), sf = ctx.createBiquadFilter(), sg = gain(0); so.type = 'sawtooth'; so.frequency.value = 80; sf.type = 'bandpass'; sf.Q.value = 5; so.connect(sf).connect(sg).connect(master); so.start(); servo = { so, sf, sg };
+  const eg = gain(0); for (const [q, v] of [[46, 0.5], [92.5, 0.28], [139, 0.10]]) { const o = ctx.createOscillator(), g = gain(v); o.type = 'triangle'; o.frequency.value = q; o.connect(g).connect(eg); o.start(); } const an = ctx.createBufferSource(), af = ctx.createBiquadFilter(), ag = gain(0.10); an.buffer = noise; an.loop = true; af.type = 'lowpass'; af.frequency.value = 260; an.connect(af).connect(ag).connect(eg); an.start(); eg.connect(master); engine = eg; setRoom(inside); if (level >= 0) setMusic(level, true); loadVoice();
 }
+const gain = (v) => { const g = ctx.createGain(); g.gain.value = v; return g; }, on = () => ctx && ctx.state === 'running';
 export const pauseSound = (p) => { if (ctx) p ? ctx.suspend() : ctx.resume(); };
-export const setMusic = (n) => { level = n; };
-export function setServo(speed) {
-  if (!ctx) return;
-  const k = Math.min(1, speed / 40), t = ctx.currentTime;
-  servoGain.gain.setTargetAtTime(k * 0.09, t, 0.05);
-  servo.frequency.setTargetAtTime(70 + k * 90, t, 0.05);
-  servoF.frequency.setTargetAtTime(300 + k * 1400, t, 0.05);
-}
-export function setListener(p, f) {
-  const l = ctx?.listener;
-  if (!l) return;
-  if (l.positionX) {
-    l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z;
-    l.forwardX.value = f.x; l.forwardY.value = f.y; l.forwardZ.value = f.z;
-  } else { l.setPosition(p.x, p.y, p.z); l.setOrientation(f.x, f.y, f.z, 0, 1, 0); }
-}
+let inside = false; export function setRoom(v) { inside = v; if (!ctx) return; room.frequency.setTargetAtTime(v ? 7200 : 18000, now(), 0.2); engine.gain.setTargetAtTime(v ? 0.05 : 0, now(), 0.6); }
+export function setServo(speed) { if (!ctx) return; const k = Math.min(1, speed / 42), t = now(); servo.sg.gain.setTargetAtTime(k * k * 0.085 + k * 0.02, t, 0.04); servo.so.frequency.setTargetAtTime(66 + k * 96, t, 0.05); servo.sf.frequency.setTargetAtTime(280 + k * 1500, t, 0.05); }
+export function setListener(p, f, u) { const l = ctx?.listener; if (!l) return; if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; l.forwardX.value = f.x; l.forwardY.value = f.y; l.forwardZ.value = f.z; if (u) { l.upX.value = u.x; l.upY.value = u.y; l.upZ.value = u.z; } } else { l.setPosition(p.x, p.y, p.z); l.setOrientation(f.x, f.y, f.z, 0, 1, 0); } }
 
-function env(dest, t, vol, dur, attack = 0.006) {
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  g.connect(dest);
-  return g;
-}
-// 巨大な世界なので、音が届く距離も長めにする
-function at(pos, ref = 18) {
-  if (!pos) return master;
-  const p = ctx.createPanner();
-  p.panningModel = 'HRTF'; p.refDistance = ref; p.rolloffFactor = 0.7;
-  p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z;
-  p.connect(master);
-  return p;
-}
-function osc(dest, type, f0, f1, dur, vol, t = ctx.currentTime, attack) {
-  const o = ctx.createOscillator();
-  o.type = type;
-  o.frequency.setValueAtTime(f0, t);
-  o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  o.connect(env(dest, t, vol, dur, attack)); o.start(t); o.stop(t + dur + 0.03);
-}
-function hiss(dest, type, f0, f1, dur, vol, t = ctx.currentTime, attack) {
-  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter();
-  s.buffer = noise; s.loop = true; f.type = type;
-  f.frequency.setValueAtTime(f0, t);
-  f.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  s.connect(f).connect(env(dest, t, vol, dur, attack)); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.03);
-}
+/* ---- 部品 ---- */
+function env(dest, t, vol, dur, atk = 0.005) { const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + atk); g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(dur, atk + 0.02)); g.connect(dest); return g; }
+/* 場所のある音。大きな世界なので、遠くまで届かせる */
+function at(p, ref = 18, big = 0) { if (!p) return master; const s = ctx.createPanner(); s.panningModel = big || ref > 25 ? 'HRTF' : 'equalpower'; s.refDistance = ref; s.rolloffFactor = 0.75; s.positionX.value = p.x; s.positionY.value = p.y; s.positionZ.value = p.z; s.connect(room); if (big) { const g = gain(big); s.connect(g).connect(echo); } return s; }
+function osc(dest, type, f0, f1, dur, vol, t = now(), atk) { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur); o.connect(env(dest, t, vol, dur, atk)); o.start(t); o.stop(t + dur + 0.05); return o; }
+function air(dest, type, f0, f1, dur, vol, t = now(), atk, q = 0.8) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(); s.buffer = noise; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); s.connect(f).connect(env(dest, t, vol, dur, atk)); s.start(t, R() * 1.5); s.stop(t + dur + 0.05); }
+/* のどを通したような声。list: [時刻, 高さ]… */
+function throat(dest, list, vol, dur, form, rough = 0, atk = 0.08) { const t = now(), g = env(dest, t, vol, dur, atk), mix = gain(1); for (const [f, q, v] of form) { const b = ctx.createBiquadFilter(), k = gain(v); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; mix.connect(b).connect(k).connect(g); } for (const det of [0, 11, -9]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.detune.value = det; list.forEach(([s, f], i) => (i ? o.frequency.linearRampToValueAtTime(f, t + s) : o.frequency.setValueAtTime(f, t + s))); if (rough) { const m = ctx.createOscillator(), mg = gain(rough); m.frequency.value = 27 + det; m.connect(mg).connect(o.frequency); m.start(t); m.stop(t + dur + 0.05); } o.connect(mix); o.start(t); o.stop(t + dur + 0.05); } }
+const metal = (d, f, dur, vol) => { for (const [m, v] of [[1, 1], [1.51, 0.6], [2.76, 0.42], [4.07, 0.2]]) osc(d, 'triangle', f * m, f * m * 0.985, dur * (1.1 - m * 0.12), vol * v); }, tone = (f, dur, vol, t = now(), type = 'triangle') => { osc(master, type, f, f, dur, vol, t); osc(master, 'sine', f * 2, f * 2, dur * 0.7, vol * 0.3, t); }, scale = (n) => 523.25 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24][Math.min(10, n)] / 12);
 
 const raw = {
-  step: (p) => { const d = at(p, 30); hiss(d, 'lowpass', 220, 60, 0.5, 1.4); osc(d, 'sine', 62, 28, 0.45, 1.1); osc(d, 'triangle', 240, 180, 0.12, 0.12); },
-  punch: (p, k = 1) => { const d = at(p); hiss(d, 'lowpass', 2600, 120, 0.45, 1.3 * k); osc(d, 'sine', 120, 34, 0.35, 1.2 * k); osc(d, 'square', 330, 300, 0.18, 0.12 * k); },
-  slam: (p) => { const d = at(p, 30); hiss(d, 'lowpass', 900, 50, 1.1, 1.6); osc(d, 'sine', 70, 22, 0.9, 1.3); },
-  crumble: (p) => { const d = at(p, 30), t = ctx.currentTime; for (let i = 0; i < 4; i++) hiss(d, 'lowpass', 1500 - i * 250, 90, 0.7, 0.9, t + i * 0.16); },
-  pop: (p) => { const d = at(p); hiss(d, 'bandpass', 1800, 300, 0.25, 0.9); osc(d, 'triangle', 500, 120, 0.2, 0.3); },
-  roar: (p) => { const d = at(p, 40), t = ctx.currentTime; osc(d, 'sawtooth', 85, 150, 0.7, 0.55, t, 0.2); osc(d, 'sawtooth', 150, 70, 0.9, 0.5, t + 0.6); hiss(d, 'bandpass', 600, 300, 1.4, 0.7, t, 0.25); },
-  screech: (p) => { const d = at(p); osc(d, 'square', 900, 1500, 0.35, 0.22); osc(d, 'square', 1300, 900, 0.3, 0.16, ctx.currentTime + 0.2); },
-  charge: (p, dur = 1) => osc(at(p), 'sawtooth', 120, 900, dur, 0.35, ctx.currentTime, dur * 0.8),
-  zap: (p) => { const d = at(p, 30); osc(d, 'sawtooth', 300, 60, 0.9, 0.6); hiss(d, 'highpass', 3000, 800, 0.8, 0.5); },
-  shot: (p) => { const d = at(p); osc(d, 'square', 1400, 260, 0.14, 0.2); hiss(d, 'highpass', 6000, 2000, 0.1, 0.25); },
-  beam: (p) => { const d = at(p); osc(d, 'sawtooth', 220, 55, 0.8, 0.6); osc(d, 'square', 880, 220, 0.6, 0.18); hiss(d, 'lowpass', 5000, 300, 0.8, 1.0); },
-  guard: (p) => { const d = at(p); osc(d, 'triangle', 1900, 1700, 0.5, 0.4); osc(d, 'triangle', 1250, 1180, 0.6, 0.35); hiss(d, 'highpass', 5000, 3000, 0.2, 0.4); },
-  hurt: () => { osc(master, 'sawtooth', 160, 40, 0.5, 0.5); hiss(master, 'lowpass', 1600, 100, 0.5, 0.9); },
-  alarm: () => { const t = ctx.currentTime; [0, 0.25, 0.5].forEach((s) => { osc(master, 'square', 880, 880, 0.12, 0.12, t + s); osc(master, 'square', 660, 660, 0.12, 0.12, t + s + 0.12); }); },
-  click: () => osc(master, 'square', 1200, 800, 0.05, 0.12),
-  grab: (p) => { const d = at(p); osc(d, 'square', 300, 160, 0.12, 0.25); hiss(d, 'bandpass', 1200, 600, 0.1, 0.4); },
-  servoKick: () => osc(master, 'sawtooth', 120, 260, 0.2, 0.05),
-  boom: (p) => { const d = at(p, 50), t = ctx.currentTime; for (let i = 0; i < 6; i++) { hiss(d, 'lowpass', 2200, 60, 1.0, 1.4, t + i * 0.22); osc(d, 'sine', 120, 20, 0.9, 1.0, t + i * 0.22); } },
-  wave: () => [392, 523, 659].forEach((f, i) => osc(master, 'triangle', f, f, 0.3, 0.22, ctx.currentTime + i * 0.1)),
-  win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => osc(master, 'triangle', f, f, 0.55, 0.26, ctx.currentTime + i * 0.13)),
-  lose: () => [440, 392, 330, 247].forEach((f, i) => osc(master, 'triangle', f, f * 0.98, 0.5, 0.26, ctx.currentTime + i * 0.2)),
+  /* ロボ */
+  step: (p, k = 1) => { const d = at(p, 32, 0.8 * k); air(d, 'lowpass', 260, 55, 0.5, 0.75 * k); osc(d, 'sine', 66, 25, 0.5, 0.72 * k); air(d, 'bandpass', 900, 500, 0.10, 0.2 * k); metal(d, 176, 0.22, 0.04 * k); }, hiss: (p) => air(at(p), 'highpass', 3400, 1900, 0.38, 0.09, now(), 0.06), grab: (p) => { const d = at(p); osc(d, 'square', 280, 150, 0.10, 0.22); air(d, 'bandpass', 1300, 600, 0.12, 0.5); metal(d, 340, 0.16, 0.08); }, click: () => { osc(master, 'square', 1500, 900, 0.03, 0.10); air(master, 'highpass', 3000, 3000, 0.02, 0.12); }, shield: () => { osc(master, 'triangle', 290, 880, 0.2, 0.15); osc(master, 'sine', 580, 1760, 0.24, 0.08); air(master, 'highpass', 5000, 7500, 0.2, 0.10); }, empty: () => { osc(master, 'square', 220, 180, 0.08, 0.09); osc(master, 'square', 180, 140, 0.1, 0.09, now() + 0.1); },
+  rocket: (p) => { const d = at(p, 24, 0.6); air(d, 'lowpass', 500, 5200, 0.9, 1.0, now(), 0.05); air(d, 'bandpass', 300, 1500, 0.8, 0.7); osc(d, 'sawtooth', 90, 420, 0.7, 0.28); osc(d, 'sine', 140, 40, 0.3, 0.9); }, dock: (p) => { const d = at(p, 24, 0.5); metal(d, 214, 0.5, 0.24); osc(d, 'sine', 130, 46, 0.2, 0.9); air(d, 'highpass', 3200, 1500, 0.5, 0.18, now() + 0.06); }, full: () => { osc(master, 'sine', 1320, 1320, 0.14, 0.12); osc(master, 'sine', 1980, 1980, 0.22, 0.10, now() + 0.07); },
+  beam: (p) => { const d = at(p, 20, 0.7); osc(d, 'sawtooth', 240, 52, 0.85, 0.6); osc(d, 'square', 960, 200, 0.6, 0.16); air(d, 'lowpass', 6000, 260, 0.9, 1.1); osc(d, 'sine', 90, 30, 0.6, 0.9); }, shot: (p) => { const d = at(p); osc(d, 'square', 1500, 240, 0.13, 0.16); osc(d, 'sine', 2200, 400, 0.10, 0.2); air(d, 'highpass', 6000, 2200, 0.08, 0.2); },
+  punch: (p, k = 1) => { const d = at(p, 20, 0.5 * k); air(d, 'lowpass', 3200, 110, 0.42, 1.3 * k); osc(d, 'sine', 135, 32, 0.4, 1.35 * k); air(d, 'bandpass', 1700, 700, 0.07, 0.8 * k); metal(d, 262, 0.26, 0.05 * k); }, thud: (p) => { const d = at(p, 20, 0.3); osc(d, 'sine', 92, 34, 0.32, 0.9); air(d, 'lowpass', 700, 90, 0.3, 0.7); }, slam: (p, k = 1) => { const d = at(p, 34, 1); air(d, 'lowpass', 1100, 45, 1.3, 1.6 * k); osc(d, 'sine', 76, 19, 1.1, 1.4 * k); air(d, 'bandpass', 2400, 600, 0.12, 0.5); for (let i = 0; i < 4; i++) air(d, 'bandpass', 900 - i * 120, 300, 0.2, 0.3, now() + 0.18 + i * 0.11); },
+  guard: (p, just) => { const d = at(p, 20, 0.5); metal(d, just ? 880 : 620, just ? 1.1 : 0.55, 0.30); air(d, 'highpass', 5200, 3000, 0.16, 0.5); osc(d, 'sine', 150, 60, 0.18, 0.7); if (just) [1318, 1760, 2637].forEach((f, i) => tone(f, 0.5, 0.10, now() + i * 0.05, 'sine')); }, hurt: () => { osc(master, 'sawtooth', 170, 38, 0.5, 0.42); air(master, 'lowpass', 1900, 90, 0.55, 0.95); metal(master, 143, 0.5, 0.09); }, crack: () => { for (let i = 0; i < 5; i++) air(master, 'highpass', 4200 + i * 500, 3000, 0.05, 0.42, now() + i * 0.035 * R() * 2); osc(master, 'triangle', 2600, 1300, 0.12, 0.12); }, spark: () => { for (let i = 0; i < 4; i++) air(master, 'bandpass', 5200, 3600, 0.03, 0.25, now() + i * 0.03 + R() * 0.03, 0.002, 2); },
+  power: () => { osc(master, 'sawtooth', 210, 24, 1.7, 0.26); osc(master, 'triangle', 420, 40, 1.5, 0.2); }, boot: () => { const t = now(); osc(master, 'sawtooth', 40, 128, 1.7, 0.16, t, 0.5); osc(master, 'triangle', 80, 520, 1.6, 0.13, t, 0.4); [659, 880, 1175, 1760].forEach((f, i) => tone(f, 0.16, 0.07, t + 0.7 + i * 0.16, 'square')); air(master, 'highpass', 2400, 5200, 1.2, 0.05, t, 0.4); },
+  horn: () => { const v = [[0, 392], [0.10, 392], [0.12, 523], [0.24, 523], [0.27, 440], [0.40, 466], [0.46, 784], [0.86, 830], [1.35, 587]], d = gain(1); d.connect(master); d.connect(echo); throat(d, v, 0.62, 1.5, [[820, 3, 1], [1500, 4, 0.9], [2700, 5, 0.5]], 0, 0.02); throat(d, v.map(([s, f]) => [s, f / 2]), 0.5, 1.5, [[420, 2, 1], [900, 3, 0.7]], 0, 0.02); },
+  /* 怪獣 */
+  roar: (p, k = 1) => { const d = at(p, 44, 1), f = 1.25 / (0.55 + k * 0.6), l = 1.3 + k * 0.45; throat(d, [[0, 62 * f], [0.22 * l, 128 * f], [0.55 * l, 104 * f], [l, 48 * f]], 1.15, l, [[380 * f, 2, 1], [860 * f, 3, 0.7], [1900 * f, 4, 0.25]], 13, 0.12); air(d, 'bandpass', 760 * f, 280 * f, l, 0.85, now(), 0.16); osc(d, 'sine', 58, 27, l, 0.8, now(), 0.1); }, growl: (p) => { const d = at(p, 36, 0.4); throat(d, [[0, 54], [0.35, 74], [0.75, 46]], 0.9, 0.8, [[300, 2, 1], [700, 3, 0.5]], 17, 0.08); air(d, 'bandpass', 420, 240, 0.7, 0.4, now(), 0.08); }, screech: (p) => { const d = at(p, 24, 0.4); throat(d, [[0, 760], [0.10, 1420], [0.24, 1180], [0.32, 1500], [0.52, 820]], 0.42, 0.55, [[1600, 3, 1], [3100, 4, 0.8]], 60, 0.02); }, swoop: (p) => air(at(p, 24), 'bandpass', 380, 1900, 0.5, 0.85, now(), 0.2, 1.4),
+  pop: (p) => { const d = at(p); osc(d, 'sine', 620, 110, 0.16, 0.5); air(d, 'bandpass', 2200, 500, 0.14, 0.7); }, poof: (p) => { const d = at(p, 34, 0.6); air(d, 'lowpass', 2600, 160, 0.9, 1.0); osc(d, 'sine', 420, 60, 0.4, 0.5); [784, 988, 1319].forEach((f, i) => tone(f, 0.3, 0.07, now() + 0.12 + i * 0.07)); }, dig: (p) => { const d = at(p, 24, 0.2); air(d, 'lowpass', 900, 130, 0.7, 0.8); for (let i = 0; i < 4; i++) air(d, 'bandpass', 700, 400, 0.08, 0.35, now() + i * 0.09); }, knock: (p) => { const d = at(p, 16); air(d, 'bandpass', 950, 420, 0.09, 0.55); osc(d, 'sine', 170, 70, 0.1, 0.4); }, rumble: (p) => { const d = at(p, 60, 0.6); air(d, 'lowpass', 160, 90, 3.6, 1.5, now(), 1.4); osc(d, 'sine', 34, 41, 3.4, 0.9, now(), 1.2); }, charge: (p, dur = 1.5) => { const d = at(p, 34); osc(d, 'sawtooth', 90, 780, dur, 0.24, now(), dur * 0.85); osc(d, 'sine', 180, 1560, dur, 0.18, now(), dur * 0.85); air(d, 'bandpass', 500, 3200, dur, 0.35, now(), dur * 0.9, 2); }, zap: (p) => { const d = at(p, 34, 0.7); osc(d, 'sawtooth', 330, 58, 1.2, 0.62); osc(d, 'square', 165, 70, 1.2, 0.3); air(d, 'highpass', 3400, 700, 1.1, 0.5); }, crystal: (p) => { const d = at(p, 34, 0.8); for (let i = 0; i < 9; i++) osc(d, 'sine', 1400 + R() * 2600, 900 + R() * 900, 0.5, 0.16, now() + i * 0.045 * R() * 2); air(d, 'highpass', 6200, 2600, 0.5, 0.7); osc(d, 'sine', 110, 34, 0.4, 1.0); }, splash: (p) => { const d = at(p, 26, 0.3); air(d, 'bandpass', 900, 2600, 0.5, 0.75, now(), 0.04, 0.5); air(d, 'lowpass', 500, 140, 0.6, 0.7); air(d, 'highpass', 3800, 5200, 0.9, 0.18, now() + 0.15, 0.2); }, crumble: (p) => { const d = at(p, 32, 0.7); for (let i = 0; i < 6; i++) air(d, 'lowpass', 1700 - i * 230, 80, 0.7, 0.85, now() + i * 0.15 + R() * 0.05); osc(d, 'sine', 60, 24, 1.2, 0.9); },
+  /* 合図 */
+  alarm: () => { const t = now(); for (const s of [0, 0.36, 0.72]) { osc(master, 'square', 740, 740, 0.15, 0.07, t + s); osc(master, 'square', 554, 554, 0.15, 0.07, t + s + 0.17); } }, ding: (n = 0) => { tone(scale(n), 0.5, 0.13); tone(scale(n) * 1.5, 0.4, 0.06, now() + 0.06); }, heal: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 0.09, now() + i * 0.07, 'sine')), page: () => { air(master, 'bandpass', 2600, 5200, 0.13, 0.22, now(), 0.05, 0.7); osc(master, 'triangle', 900, 1200, 0.06, 0.07); }, peep: () => { const t = now(); osc(master, 'sine', 2300, 3300, 0.07, 0.13, t); osc(master, 'sine', 2600, 3700, 0.09, 0.13, t + 0.11); }, firework: (p) => { const d = at(p, 60, 0.6); osc(d, 'sine', 150, 40, 0.4, 0.8); air(d, 'lowpass', 2600, 200, 0.7, 0.7); for (let i = 0; i < 7; i++) air(d, 'bandpass', 5200, 3800, 0.04, 0.3, now() + 0.25 + R() * 0.5, 0.002, 2); },
+  cheer: (dur = 3) => { const t = now(); for (const [f, v] of [[900, 0.32], [1500, 0.22], [2400, 0.10]]) air(master, 'bandpass', f, f * 1.12, dur, v, t, 0.35, 1.2); for (let i = 0; i < 11; i++) { const f = 240 + R() * 260, s = R() * dur * 0.5; osc(master, 'sawtooth', f, f * (1.1 + R() * 0.3), 0.35 + R() * 0.7, 0.011, t + s, 0.1); } },
+  win: () => { const t = now(), n = (f, s, l, v = 0.17) => { for (const [m, k] of [[1, 1], [1.004, 0.8], [0.5, 0.5]]) osc(master, 'sawtooth', f * m, f * m, l, v * k * 0.55, t + s, 0.02); }; for (const [f, s, l] of [[523, 0, 0.14], [523, 0.16, 0.14], [523, 0.32, 0.14], [698, 0.48, 0.5], [587, 0.98, 0.3], [784, 1.3, 0.3], [1047, 1.62, 1.6]]) { n(f, s, l); n(f * 0.75, s, l, 0.10); } for (const s of [0, 0.16, 0.32, 0.48, 1.62]) { air(master, 'bandpass', 1900, 1500, 0.12, 0.3, t + s); osc(master, 'sine', 110, 45, 0.25, 0.6, t + s); } air(master, 'highpass', 5200, 4200, 1.8, 0.16, t + 1.62); }, lose: () => [[392, 0], [349, 0.34], [330, 0.68], [262, 1.02]].forEach(([f, s], i) => { osc(master, 'sawtooth', f, f * 0.985, i === 3 ? 1.3 : 0.32, 0.12, now() + s, 0.03); osc(master, 'triangle', f / 2, f / 2 * 0.985, i === 3 ? 1.3 : 0.32, 0.18, now() + s, 0.03); }),
 };
-export const sfx = Object.fromEntries(Object.entries(raw).map(([k, f]) => [k, (...a) => { if (ctx && ctx.state === 'running') f(...a); }]));
+/* ためている間、鳴り続ける音 */
+const hums = [null, null];
+raw.hum = (i, k) => { let h = hums[i]; if (!k) { if (h) { h.g.gain.setTargetAtTime(0, now(), 0.03); h.o.forEach((o) => o.stop(now() + 0.2)); hums[i] = null; } return; } if (!h) { const g = gain(0), f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.connect(g).connect(master); const o = [['sawtooth', 0], ['square', 7]].map(([t, d]) => { const q = ctx.createOscillator(); q.type = t; q.detune.value = d; q.connect(f); q.start(); return q; }); h = hums[i] = { g, f, o }; } h.g.gain.setTargetAtTime(0.018 + k * 0.05, now(), 0.04); h.f.frequency.setTargetAtTime(300 + k * 2600, now(), 0.04); h.o.forEach((o, j) => o.frequency.setTargetAtTime((92 + k * 240) * (j ? 1.5 : 1) * (k >= 1 ? 1 + Math.sin(now() * 40) * 0.012 : 1), now(), 0.03)); };
+export const sfx = Object.fromEntries(Object.entries(raw).map(([k, f]) => [k, (...a) => { if (on()) f(...a); }]));
 
-// 太鼓と金管っぽい和音の行進曲。level 0=待機 1=戦闘 2=ボス
-const ROOT = [55, 55, 65.4, 49], CHORD = [0, 7, 12, 15];
-function schedule() {
-  if (ctx.state !== 'running') return;
-  if (nextT < ctx.currentTime) nextT = ctx.currentTime + 0.05;
-  while (nextT < ctx.currentTime + 0.16) {
-    const s16 = 60 / (level > 1 ? 128 : 112) / 4, n = step % 16, root = ROOT[Math.floor(step / 16) % 4];
-    if (level === 0 && n === 0) CHORD.forEach((c) => osc(music, 'triangle', root * 2 * 2 ** (c / 12), root * 2 * 2 ** (c / 12), s16 * 15, 0.035, nextT, 0.4));
-    if (level > 0) {
-      if (n === 0 || n === 6 || n === 10) osc(music, 'sine', 90, 38, 0.32, 0.9, nextT);           // 大太鼓
-      if (n === 4 || n === 12) hiss(music, 'bandpass', 1500, 700, 0.12, 0.6, nextT);               // しめ太鼓
-      if (n % 2 === 1) hiss(music, 'highpass', 7000, 6000, 0.03, 0.12, nextT);
-      if (n % 4 === 0) osc(music, 'sawtooth', root, root, s16 * 3.5, 0.2, nextT);
-      if (n === 0 || n === 8) CHORD.slice(0, level > 1 ? 4 : 3).forEach((c) => osc(music, 'sawtooth', root * 4 * 2 ** (c / 12), root * 4 * 2 ** (c / 12), s16 * 6, 0.045, nextT, 0.03));
-      if (level > 1 && n % 2 === 0) { const f = root * 8 * 2 ** (CHORD[(step >> 1) % 4] / 12); osc(music, 'square', f, f, s16 * 1.5, 0.03, nextT); }
-    }
-    step++; nextT += s16;
-  }
+/* ---- 音楽：録音はくり返しなので、どこから1周ぶん取ってもつながる ---- */
+const song = [], VOL = [2.6, 0.74, 0.80, 0.84]; let lens = null, cur = null;
+async function tune(n) { if (!song[n]) song[n] = (async () => { lens = lens || await fetch('music/index.json').then((r) => r.json()); const b = await fetch(`music/${n}.mp3`).then((r) => r.arrayBuffer()); return ctx.decodeAudioData(b); })().catch(() => { song[n] = null; return null; }); return song[n]; }
+/* n: 0=広場 1=戦い 2=大型怪獣 3=ヌシ ／ -1=止める */
+export async function setMusic(n, force) {
+  if (n === level && !force && cur) return; level = n; if (!ctx) return; const fade = (c, s) => { c.g.gain.setTargetAtTime(0, now(), s); c.s.stop(now() + s * 6); }; if (n < 0) { if (cur) fade(cur, 0.16); cur = null; return; }
+  const b = await tune(n); if (!b || level !== n) return; if (cur) fade(cur, 0.45); const s = ctx.createBufferSource(), g = gain(0); s.buffer = b; s.loop = true; s.loopStart = 0.3; s.loopEnd = 0.3 + lens[n]; s.connect(g).connect(tunes); s.start(0, 0.3); g.gain.setTargetAtTime(VOL[n], now(), n ? 0.12 : 0.9); cur = { s, g, n };
 }
+/* ---- 隊長の声 ---- */
+let pack = null, index = null, say = null, saying = 0, want = '';
+async function loadVoice() { if (pack) return; try { [index, pack] = await Promise.all([fetch('voice/index.json').then((r) => (r.ok ? r.json() : Promise.reject())), fetch('voice/pack.bin').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))]); } catch { index = pack = null; } }
+export async function speak(id) {
+  hush(); if (!on()) return; want = id; const r = index?.[id]; saying = now() + 1.6; if (!r) { for (let i = 0; i < 9; i++) if (R() < 0.8) osc(talk, 'sine', 1500 + R() * 900, 1900 + R() * 900, 0.07, 0.12, now() + i * 0.11); return; }
+  let b; try { b = await ctx.decodeAudioData(pack.slice(r[0], r[0] + r[1])); } catch { return; } if (want !== id || !on()) return; say = ctx.createBufferSource(); say.buffer = b; say.connect(talk); say.start(); saying = now() + b.duration; for (const [g, a, z] of [[tunes, 0.5, 1], [outside, 0.44, 0.62]]) { g.gain.setTargetAtTime(a, now(), 0.08); g.gain.setTargetAtTime(z, saying, 0.3); }
+}
+export function hush() { want = ''; if (say) { try { say.stop(); } catch { /* もう止まっている */ } say = null; } saying = 0; if (ctx) { for (const [g, z] of [[tunes, 1], [outside, 0.62]]) { g.gain.cancelScheduledValues(now()); g.gain.setTargetAtTime(z, now(), 0.2); } } }
+export const speaking = () => !!ctx && now() < saying;
+const buf = new Uint8Array(512); export function voiceLevel() { if (!on() || !speaking()) return 0; ana.getByteTimeDomainData(buf); let s = 0; for (let i = 0; i < 512; i += 4) { const v = (buf[i] - 128) / 128; s += v * v; } return Math.min(1, Math.sqrt(s / 128) * 5.5); }

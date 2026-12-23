@@ -1,14 +1,14 @@
 {
   "name": "ズシン VR",
   "short_name": "ズシン VR",
-  "description": "巨大ロボを操縦して、港町を怪獣から守るVR",
+  "description": "身長22メートルのロボに乗りこみ、港町を怪獣から守るVR",
   "lang": "ja",
   "id": "/vr/zushin/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#2f3340",
-  "theme_color": "#2f3340",
+  "background_color": "#16222b",
+  "theme_color": "#16222b",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },

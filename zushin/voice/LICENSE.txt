@@ -1,0 +1,8 @@
+ひよこ隊長の声（voice/pack.bin）は、Open JTalk と、次の音声データを使って作りました。
+
+HTS Voice "Mei"
+released by MMDAgent Project Team  http://www.mmdagent.jp/
+Copyright (c) 2009-2013  Nagoya Institute of Technology, Department of Computer Science
+
+Creative Commons Attribution 3.0  http://creativecommons.org/licenses/by/3.0/
+読み上げた音声の高さを上げ、切り出して大きさをそろえ、mp3 にしています。

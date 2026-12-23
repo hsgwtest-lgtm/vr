@@ -4,40 +4,70 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ズシン VR</title>
-<meta name="description" content="巨大ロボに乗りこみ、自分の腕でロボの腕を動かして、港町を怪獣から守る。Meta Quest 2 のブラウザで動きます。">
-<meta name="theme-color" content="#2f3340">
+<meta name="description" content="身長22メートルのロボに乗りこみ、自分の腕でロボの腕を動かして、港町を怪獣から守る。Meta Quest 2 のブラウザで動きます。">
+<meta name="theme-color" content="#16222b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preload" href="fonts/kosugi-maru-400.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #2f3340; color: #f3e3c8;
-    font-family: "Hiragino Maru Gothic ProN", "Noto Sans JP", system-ui, sans-serif; }
+  @font-face { font-family: "Zushin Maru"; src: url(fonts/kosugi-maru-400.woff2) format("woff2"); font-display: swap; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #16222b; color: #fbf3df; font-family: "Zushin Maru", "Hiragino Maru Gothic ProN", "Noto Sans JP", system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
   body { display: flex; flex-direction: column; }
-  #view { flex: 1 1 0; min-height: 0; overflow: hidden; position: relative; }
-  #view canvas { display: block; touch-action: none; }
-  header { position: fixed; top: max(16px, env(safe-area-inset-top)); left: 20px; right: 20px; pointer-events: none; }
-  h1 { margin: 0; font-size: clamp(26px, 4vw, 40px); line-height: 1.2; font-weight: 800; color: #ffc857; text-shadow: 0 2px 0 #2f3340; }
-  .panel { flex: none; padding: 18px 24px max(22px, env(safe-area-inset-bottom)); background: #2f3340;
-    display: flex; gap: 14px 24px; align-items: center; flex-wrap: wrap; }
-  #enter { font: inherit; font-size: 26px; font-weight: 800; padding: 20px 44px; min-height: 72px; border: 0; border-radius: 12px;
-    background: #e4572e; color: #fff; cursor: pointer; }
-  #enter:hover { background: #c94a25; }
-  #enter:focus-visible { outline: 4px solid #ffc857; outline-offset: 3px; }
-  #enter:disabled { opacity: .6; }
   [hidden] { display: none !important; }
+  #view { flex: 1 1 0; min-height: 0; overflow: hidden; position: relative; }
+  #view canvas { display: block; touch-action: none; opacity: 0; transition: opacity .6s; }
+  .ready #view canvas { opacity: 1; }
+  h1 { position: absolute; margin: 0; top: max(14px, env(safe-area-inset-top)); left: 18px; font-size: clamp(26px, 4vw, 40px); line-height: 1.2; font-weight: 400; color: #ffcb45; pointer-events: none; text-shadow: 0 2px 0 #16222b, 0 0 12px rgba(22, 34, 43, .5); }
+  .panel { flex: none; padding: 16px 22px max(18px, env(safe-area-inset-bottom)); display: flex; gap: 12px 24px; align-items: center; flex-wrap: wrap; }
+  #load { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: #24404c; }
+  #load::after { content: ""; position: absolute; inset: 0; background: #ffcb45; transform-origin: 0 0; transform: scaleX(var(--k, 0)); transition: transform .25s; }
+  .ready #load { display: none; }
+  #enter { font: inherit; font-size: 26px; padding: 18px 44px; min-height: 72px; border: 0; border-radius: 14px; background: #ee5f35; color: #fff; cursor: pointer; box-shadow: inset 0 -6px 0 rgba(90, 20, 5, .32); }
+  #enter:hover { background: #d9512a; }
+  #enter:active { box-shadow: inset 0 3px 0 rgba(90, 20, 5, .32); }
+  :focus-visible { outline: 4px solid #ffcb45; outline-offset: 3px; }
+  #enter:disabled { opacity: .6; }
   #note { margin: 0; flex: 1 1 260px; font-size: 16px; line-height: 1.7; }
-  .in-vr header, .in-vr .panel { display: none; }
+  .in-vr h1, .in-vr .panel, .play h1, .play .panel { display: none; }
+  /* 画面で遊ぶときだけの表示 */
+  #hud { position: absolute; inset: 0; pointer-events: none; }
+  .top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; gap: 10px; align-items: flex-start; }
+  #say { flex: 1; background: rgba(251, 243, 223, .95); color: #1a2a33; border: 3px solid #ee5f35; border-radius: 14px; padding: 9px 13px; font-size: 16px; line-height: 1.5; max-width: 560px; }
+  #say span { display: inline-block; }
+  .meters { width: 116px; font-size: 13px; background: rgba(16, 33, 42, .82); border-radius: 12px; padding: 7px 10px 8px; }
+  .meters div { display: flex; justify-content: space-between; line-height: 1.5; }
+  .meters i { display: block; height: 7px; border-radius: 4px; background: #2b4a55; overflow: hidden; margin-bottom: 4px; }
+  .meters i::after { content: ""; display: block; height: 100%; background: var(--c); transform-origin: 0 0; transform: scaleX(var(--k, 1)); }
+  .meters i.low { --c: #ff4a2e !important; }
+  #pt { color: #ffcb45; font-size: 16px; }
+  #quit { pointer-events: auto; font: inherit; font-size: 14px; min-width: 52px; min-height: 44px; border: 0; border-radius: 12px; background: rgba(16, 33, 42, .82); color: #fbf3df; }
+  #stick { position: absolute; left: 14px; bottom: max(20px, env(safe-area-inset-bottom)); width: 136px; height: 136px; border-radius: 50%; background: rgba(16, 33, 42, .5); border: 3px solid rgba(251, 243, 223, .55); pointer-events: auto; touch-action: none; display: grid; place-items: center; }
+  #knob { width: 58px; height: 58px; border-radius: 50%; background: #fbf3df; }
+  .btns { position: absolute; right: 12px; bottom: max(18px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(2, 78px); gap: 9px; }
+  .btns button { font: inherit; font-size: 15px; height: 62px; border: 0; border-radius: 16px; color: #fff; background: rgba(43, 76, 126, .92); pointer-events: auto; touch-action: none; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .25); }
+  .btns button.on { box-shadow: inset 0 3px 0 rgba(0, 0, 0, .3); filter: brightness(1.25); }
+  .btns .main { grid-column: span 2; height: 74px; font-size: 21px; background: rgba(238, 95, 53, .95); }
+  @media (pointer: fine) { #stick, .btns { display: none; } }
+  @media (max-width: 360px) { .btns { grid-template-columns: repeat(2, 68px); } #stick { width: 118px; height: 118px; } }
 </style>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-<div id="view"></div>
-<header><h1>ズシン VR</h1></header>
+<div id="view">
+  <h1>ズシン VR</h1>
+  <div id="hud" hidden>
+    <div class="top"><div id="say" role="status"></div><div class="meters"><div><span>点</span><span id="pt">0</span></div>機体<i id="b1" style="--c:#ffb02e"></i>ビーム<i id="b2" style="--c:#4fe6ff"></i>町<i id="b3" style="--c:#5fe08a"></i></div><button id="quit">やめる</button></div>
+    <div id="stick" aria-label="歩く・まがる"><div id="knob"></div></div>
+    <div class="btns"><button data-cmd="guard">ガード</button><button data-cmd="beam">ビーム</button><button data-cmd="grab" id="grab">つかむ</button><button data-cmd="rocket">ロケット</button><button data-cmd="punch" class="main">なぐる</button></div>
+  </div>
+  <div id="load"></div>
+</div>
 <div class="panel">
   <button id="enter" hidden>VRに入る</button>
-  <p id="note">準備しています…</p>
+  <p id="note">ロボを組み立てています…</p>
 </div>
 <script type="module" src="js/main.js"></script>
 </body>

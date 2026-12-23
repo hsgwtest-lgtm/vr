@@ -1,8 +1,8 @@
 // つながっていれば常に最新を取得し、オフラインのときだけ保存分を使う
-const CACHE = 'zushin-v1';
-const FILES = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
-  'js/main.js', 'js/city.js', 'js/robot.js', 'js/cockpit.js', 'js/kaiju.js', 'js/kaiju-models.js', 'js/game.js', 'js/stages.js', 'js/ui.js', 'js/fx.js', 'js/sound.js', 'js/geo.js',
-  'vendor/three.module.min.js', 'vendor/three.core.min.js', 'vendor/BufferGeometryUtils.js'];
+const CACHE = 'zushin-v2';
+const FILES = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'fonts/kosugi-maru-400.woff2', 'voice/index.json', 'voice/pack.bin', 'music/index.json', 'music/0.mp3', 'music/1.mp3', 'music/2.mp3', 'music/3.mp3',
+  ...['main', 'shade', 'kit', 'bank', 'city', 'town', 'air', 'robot-model', 'robot', 'cockpit-model', 'cockpit', 'kaiju-models', 'kaiju-rig', 'kaiju', 'fx', 'combat', 'base', 'game', 'stages', 'lines', 'ui', 'pad', 'sound'].map((f) => `js/${f}.js`),
+  'vendor/three.module.min.js', 'vendor/three.core.min.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
