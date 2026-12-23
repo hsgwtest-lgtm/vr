@@ -4,12 +4,13 @@ import { build, C } from './kit.js';
 import * as M from './cockpit-model.js';
 import { U, SKY, glowMat, picMat, CABIN } from './shade.js';
 import { FONT, screen, wrap } from './ui.js';
+import { buildChick } from './chick.js';
 import { sfx } from './sound.js';
 
 const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, RANGE = 105, MAPR = 0.174;
 const col = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, OFF = col('#1c2027'), RED = col('#ff3b20'), AMB = col('#ffb02e'), CYN = col('#4fe6ff'), GRN = col('#5fe08a'), MAG = col('#ff3fa0'), WHT = col('#fff3d6');
 
-export function buildCockpit(parent, bank, mat, city) {
+export function buildCockpit(parent, bank, mat, city, W) {
   const g = new THREE.Group(); parent.add(g);
   const add = (geo, m = mat, p = g) => { const o = new THREE.Mesh(geo, m); p.add(o); return o; };
   const shell = add(M.shell()), desks = add(M.desks()), floor = add(M.floor()); floor.position.y = M.FLOOR; for (const m of [shell, desks, floor]) m.layers.enable(CABIN);
@@ -63,27 +64,26 @@ export function buildCockpit(parent, bank, mat, city) {
   const btn = [[1, 0.166, 0.058, 0.026, '#ffc928', 'horn'], [0, 0.166, 0.172, 0.018, '#e2382a', 'quit']].map(([d, x, z, r, c, id]) => { const o = new THREE.Group(); o.position.set(x, 0, z); desk[d].add(o); add(knob(c, r), mat, o); const m = add(cap(c, r), mat, o); return { id, o, m, r, down: false, press: 0 }; });
 
   /* ---- ひよこ隊長 ---- */
-  const hook = new THREE.Group(); hook.position.set(0.345, 0.575, -0.93); g.add(hook); const body = new THREE.Group(); body.scale.setScalar(1.3); hook.add(body); add(M.chick.body(), mat, body); const jaw = add(M.chick.jaw(), mat, body); jaw.position.set(0, -0.1432, 0.030); const wing = [-1, 1].map((s) => { const w = add(M.chick.wing(), mat, body); w.position.set(s * 0.045, -0.163, 0); return w; });
-  const sw = { ax: 0, az: 0, vx: 0, vz: 0, spin: 0, vs: 0, flap: 0, talk: 0 };
+  const pet = buildChick(W, g, mat, [0.345, 0.575, -0.93], 1.3, (id) => W.tip(id, 5)), push = new V3();
   const cracks = [[-0.52, 0.18, 11], [0.44, -0.12, 29], [-0.08, 0.34, 53]].map(([x, y, s]) => { const m = add(M.crack(s), glowMat({ transparent: true })); m.position.set(x, y, -1.035 - (0.6 - y) * 0.02); m.scale.setScalar(0); return m; });
 
   const v = new V3(), w = new V3(), mt = new THREE.Matrix4(), O = new THREE.Object3D(); let t = 0, alarm = 0, flash = 0, boot = 1, warn = [], quitT = 0, msgT = 0, crackN = 0, mono = [0, 0, 0], monKey = '';
   const api = {
-    group: g, parts: [shell, desks, floor], floor, mon, hook, desk, eyeOf: () => g.getWorldPosition(new V3()),
+    group: g, parts: [shell, desks, floor], floor, mon, desk, chick: pet, eyeOf: () => g.getWorldPosition(new V3()),
     /* 吹き出し。text を空にすると消える */
     say(text, dur = 4) {
       if (!text) { bub.mesh.visible = false; msgT = 0; return; }
       bub.draw((c, W, H) => { c.clearRect(0, 0, W, H); c.fillStyle = 'rgba(253,248,232,.96)'; c.beginPath(); c.roundRect(6, 6, W - 74, H - 12, 40); c.fill(); c.beginPath(); c.moveTo(W - 90, H * 0.36); c.lineTo(W - 6, H * 0.50); c.lineTo(W - 90, H * 0.66); c.fill(); c.strokeStyle = '#e8592f'; c.lineWidth = 7; c.beginPath(); c.roundRect(20, 20, W - 102, H - 40, 28); c.stroke(); wrap(c, text, (W - 68) / 2, H / 2, W - 170, H - 66, '#22303a'); });
-      bub.mesh.visible = true; msgT = dur || 1e9; sw.flap = 1;
+      bub.mesh.visible = true; msgT = dur || 1e9; pet.cheer(0.15);
     },
-    talk(k) { sw.talk = k; }, kickChick(k) { sw.vx += (Math.random() - 0.5) * 14 * k; sw.vz += (Math.random() - 0.35) * 16 * k; }, cheer() { sw.flap = 1.6; sw.vs += 9; },
-    hurt(k = 1) { flash = 1; sw.vx += (Math.random() - 0.5) * 34 * k; sw.vz += 26 * k; sw.vs += (Math.random() - 0.5) * 30; }, setAlarm(on) { alarm = on; }, reboot() { boot = 0; }, foeName(n) { name.mesh.visible = !!n; if (n) name.draw((c, W, H) => { c.clearRect(0, 0, W, H); c.font = `44px ${FONT}`; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillStyle = '#ffd1e6'; c.fillText(n, W - 8, H / 2 + 2); }); },
+    talk(k) { pet.talk(k); }, kickChick(k) { pet.kick(k); }, cheer() { pet.cheer(); },
+    hurt(k = 1) { flash = 1; pet.hurt(k); }, setAlarm(on) { alarm = on; }, reboot() { boot = 0; }, foeName(n) { name.mesh.visible = !!n; if (n) name.draw((c, W, H) => { c.clearRect(0, 0, W, H); c.font = `44px ${FONT}`; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillStyle = '#ffd1e6'; c.fillText(n, W - 8, H / 2 + 2); }); },
     /* 危険の向き。a: 正面0・右が+（ラジアン）、k: 強さ */
     warn(a, k) { warn.push([a, k]); },
     /* 手の先で押す。戻り値は押されたボタンの名前 */
     poke(tips, dt) {
       let hit = null; for (const b of btn) { let on = 0; for (const p of tips) { if (!p) continue; b.o.worldToLocal(v.copy(p.p)); if (Math.hypot(v.x, v.z) < b.r * 1.5 && v.y < 0.026 && v.y > -0.05 && p.slow) on = 1; } if (on && !b.down && b.id === 'horn') hit = 'horn'; if (on && !b.down) sfx.click(); b.down = !!on; b.press += (on - b.press) * Math.min(1, dt * 24); b.m.position.y = -b.press * 0.008; if (b.id === 'quit') { quitT = on ? quitT + dt : Math.max(0, quitT - dt * 3); if (quitT > 1.3) { quitT = 0; hit = 'quit'; } } }
-      hook.getWorldPosition(w); w.y -= 0.21; for (const p of tips) if (p && p.p.distanceTo(w) < 0.085 && !p.chick) { p.chick = 1; sw.vz -= 16; sw.vx += (Math.random() - 0.5) * 22; sw.vs += 14; sw.flap = 1.4; hit = hit || 'chick'; } else if (p && p.p.distanceTo(w) > 0.13) p.chick = 0; return hit;
+      return hit;
     },
     update(dt, R, S, list, goal, move, turn) {
       t += dt; boot = Math.min(1, boot + dt / 2.2); U.uPower.value = clamp(boot * 3 - 0.2, 0.02, 1) * (S.mode === 'down' ? 0.12 + 0.2 * Math.random() : 1); flash = Math.max(0, flash - dt * 2.6); U.uFlash.value = flash * 0.35; U.uAlarm.value = Math.max(flash * 0.5, alarm ? 0.32 + 0.32 * Math.sin(t * 8) : 0);
@@ -100,9 +100,8 @@ export function buildCockpit(parent, bank, mat, city) {
       /* 地図 */
       mU.uC.value.set(R.pos.x, R.pos.z); mU.uRot.value.set(Math.cos(R.yaw), Math.sin(R.yaw)); let n = 0; const pin = (x, z, c, s, big) => { if (n >= 40) return; v.set(x - R.pos.x, 0, z - R.pos.z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -R.yaw); let d = v.length(); const out = d > RANGE * 0.96; if (out) v.multiplyScalar(RANGE * 0.96 / d); O.position.copy(v).multiplyScalar(MAPR / RANGE); O.rotation.set(0, t, 0); O.scale.setScalar(s * (out ? 0.62 : 1) * (big ? 1 + 0.14 * Math.sin(t * 6) : 1)); O.updateMatrix(); pins.setMatrixAt(n, O.matrix); const a = pins.instanceColor.array; a[n * 3] = c[0]; a[n * 3 + 1] = c[1]; a[n * 3 + 2] = c[2]; n++; };
       if (boot > 0.5) { if (goal) pin(goal.x, goal.z, AMB, 0.0048, 1); for (const k of list) if (k.alive && k.state !== 'dead') { const big = k.boss; pin(k.p.x, k.p.z, big ? MAG : k.type === 'bird' ? AMB : k.type === 'balloon' ? CYN : RED, big ? 0.0062 : 0.0035, big); } } pins.count = n; pins.visible = n > 0; pins.instanceMatrix.needsUpdate = pins.instanceColor.needsUpdate = true;
-      /* 隊長：振り子とおしゃべり */
-      const Lp = 0.24, ac = R.accel, dd = Math.min(dt, 0.03); sw.vx += (-(9.8 / Lp) * sw.ax - 1.9 * sw.vx - clamp(ac.x, -14, 14) * 0.55 / Lp) * dd; sw.vz += (-(9.8 / Lp) * sw.az - 1.9 * sw.vz - clamp(ac.z, -14, 14) * 0.55 / Lp) * dd; sw.vx -= R.turnV * 0.9 * dd * 9; sw.ax = clamp(sw.ax + sw.vx * dd, -1.15, 1.15); sw.az = clamp(sw.az + sw.vz * dd, -1.15, 1.15); sw.vs += (-22 * sw.spin - 1.6 * sw.vs) * dd; sw.spin += sw.vs * dd; hook.rotation.set(sw.az, 0, -sw.ax); body.rotation.y = -0.36 + sw.spin;
-      sw.flap = Math.max(0, sw.flap - dt); const fl = sw.flap > 0 ? Math.sin(t * 38) * 0.7 * Math.min(1, sw.flap * 2) : sw.talk * 0.25; wing.forEach((o, i) => { o.rotation.z = (i ? 1 : -1) * (0.24 + Math.abs(fl)); }); jaw.rotation.x = 0.12 + sw.talk * 0.75;
+      /* 隊長：機体の加速でゆれる */
+      const ac = R.accel; pet.update(dt, W.touch, W.eyeW, push.set(-clamp(ac.x, -14, 14) * 0.55 - R.turnV * 1.6, 0, -clamp(ac.z, -14, 14) * 0.55)); pet.draw(bank);
       if (msgT < 1e8 && msgT > 0) { msgT -= dt; if (msgT <= 0) api.say(''); }
       const cn = S.mode === 'menu' ? 0 : S.hp < 18 ? 3 : S.hp < 38 ? 2 : S.hp < 62 ? 1 : 0; if (cn > crackN) sfx.crack(); crackN = cn; cracks.forEach((m, i) => { const k = i < cn ? 1 : 0; m.visible = k > 0; m.scale.setScalar(k ? Math.min(1, m.scale.x + dt * 9) : 0); });
       tagM.material.color.setScalar(clamp(1.02 - U.uNight.value * 0.45, 0.4, 1)); mon.mesh.visible = boot > 0.35; desk.forEach((o) => o.updateWorldMatrix(true, false));
