@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>スプラットルーム VR</title>
+<meta name="description" content="3Dガウシアンスプラッティングの空間に入るVR">
+<meta name="theme-color" content="#1d2a33">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1d2a33; color: #fff;
+    font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; line-height: 1.6; }
+  canvas { position: fixed; inset: 0; touch-action: none; }
+  #panel { position: fixed; left: 0; right: 0; bottom: 0; padding: 16px 20px max(16px, env(safe-area-inset-bottom));
+    background: #1d2a33e6; display: grid; gap: 12px; justify-items: start; }
+  h1 { font-size: 22px; margin: 0; line-height: 1.3; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button, label.btn { font: inherit; font-size: 17px; min-height: 48px; padding: 8px 18px; border-radius: 8px; border: 2px solid #8fb3c4;
+    background: transparent; color: #fff; cursor: pointer; display: inline-flex; align-items: center; }
+  button[aria-pressed="true"] { background: #8fb3c4; color: #14202a; }
+  #enter { background: #ffc94d; border-color: #ffc94d; color: #14202a; font-weight: 700; font-size: 21px; min-height: 60px; padding: 8px 28px; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible, label.btn:focus-within { outline: 3px solid #fff; outline-offset: 2px; }
+  input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  p { margin: 0; font-size: 14px; } a { color: #ffd982; }
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/","@sparkjsdev/spark":"./vendor/spark.module.min.js"}}</script>
+</head>
+<body>
+<div id="panel">
+  <h1>スプラットルーム VR</h1>
+  <div class="row">
+    <button id="enter" disabled>VRに入る</button>
+    <span id="status" role="status">準備中…</span>
+  </div>
+  <div class="row">
+    <span class="row" id="scenes"></span>
+    <button id="quality">画質：軽い</button>
+    <label class="btn">自分のPLYを開く<input id="file" type="file" accept=".ply,.splat,.spz,.sog,.ksplat"></label>
+  </div>
+  <p id="credit"></p>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
