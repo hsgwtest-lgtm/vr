@@ -162,7 +162,7 @@ export function skyDome() {
 }
 
 /* ---- 影 ---- */
-export const CAST = 2, CABIN = 3;       // 影をおとす物のレイヤー
+export const CAST = 10, CABIN = 11;     // 影をおとす物のレイヤー。1番と2番は、VRで左目用・右目用に使われるので使わない
 const depthOnly = new THREE.ShaderMaterial({ side: THREE.DoubleSide, colorWrite: false, vertexShader: 'void main() { vec4 p = vec4(position, 1.);\n#ifdef USE_INSTANCING\np = instanceMatrix * p;\n#endif\ngl_Position = projectionMatrix * modelViewMatrix * p; }', fragmentShader: 'void main() { gl_FragColor = vec4(1.); }' });
 export class Shadow {
   constructor(size, w, h, depth, layer, tex, mat) {
