@@ -1,5 +1,5 @@
 // つながっていれば常に最新を取得し、オフラインのときだけ保存分を使う
-const CACHE = 'mosa-zukan-v1';
+const CACHE = 'mosa-zukan-v2';
 const FILES = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'fonts/ud.woff2', 'fonts/mincho.woff2', 'voice/index.json', 'voice/pack.bin', 'model/zukan.json', 'model/zukan.bin', 'model/skin.webp', 'model/bump.webp', 'model/scale.webp',
   ...['main', 'sea', 'kit', 'beast', 'fx', 'ui', 'stages', 'ride', 'school', 'text', 'sound'].map((f) => `js/${f}.js`), 'vendor/three.module.min.js', 'vendor/three.core.min.js'];
 
