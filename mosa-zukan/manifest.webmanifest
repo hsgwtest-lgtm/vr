@@ -1,0 +1,17 @@
+{
+  "name": "モササウルス図鑑 VR",
+  "short_name": "モササウルス図鑑 VR",
+  "description": "骨格を透かし、体の中を旅して学ぶモササウルスの図鑑",
+  "lang": "ja",
+  "id": "/vr/mosa-zukan/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b2f38",
+  "theme_color": "#0b2f38",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
