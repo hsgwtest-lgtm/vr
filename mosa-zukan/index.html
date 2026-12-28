@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>モササウルス図鑑 VR</title>
+<meta name="description" content="骨格を透かし、体の中を旅し、実物大で並んで学ぶモササウルスの図鑑。Meta Quest 2 のブラウザで動きます。">
+<meta name="theme-color" content="#0b2f38">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  @font-face { font-family: "Zukan UD"; src: url(fonts/ud.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: "Zukan Mincho"; src: url(fonts/mincho.woff2) format("woff2"); font-display: swap; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b2f38; color: #0b2f38; font-family: "Zukan UD", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; }
+  [hidden] { display: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; }
+  button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 3px solid #b8761a; outline-offset: 2px; }
+  #view { flex: 1 1 0; min-height: 0; position: relative; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  #view canvas { display: block; touch-action: none; opacity: 0; transition: opacity .8s; }
+  .ready #view canvas { opacity: 1; }
+  #load { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: #14444f; }
+  #load::after { content: ""; position: absolute; inset: 0; background: #ffd24a; transform-origin: 0 0; transform: scaleX(var(--k, 0)); transition: transform .3s; }
+  .ready #load { display: none; }
+  #todo { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); background: #ffd24a; border-radius: 8px; padding: 8px 14px; font-size: 16px; white-space: nowrap; pointer-events: none; }
+  #layer { position: absolute; right: 14px; bottom: 14px; background: #eaf4f0; border-radius: 8px; padding: 0 18px; min-height: 48px; font-size: 16px; }
+  .sheet { flex: none; background: #eaf4f0; padding: 14px 18px max(14px, env(safe-area-inset-bottom)); max-height: 56%; overflow: auto; }
+  .sheet > div { max-width: 860px; margin: 0 auto; }
+  h1, h2 { font-family: "Zukan Mincho", serif; font-weight: 800; margin: 0; line-height: 1.3; text-wrap: balance; }
+  h1 { font-size: clamp(27px, 7.4vw, 44px); } h2 { font-size: 25px; }
+  #enter { font-size: 21px; background: #0b2f38; color: #fff; border-radius: 8px; min-height: 56px; padding: 0 30px; margin: 10px 0 0; }
+  #enter:hover { background: #14505e; }
+  #note { margin: 6px 0 10px; font-size: 14px; line-height: 1.7; }
+  #list { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 0 22px; }
+  #list button { background: none; text-align: left; padding: 9px 2px; min-height: 52px; border-top: 1px solid #a9c4c1; display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
+  #list button:hover b { color: #1c7f86; }
+  #list b { font: 800 19px/1.4 "Zukan Mincho", serif; } #list span { grid-row: 2; font-size: 13px; line-height: 1.5; } #list i { font-style: normal; font-size: 13px; color: #8d560c; }
+  #all { font-size: 16px; color: #8d560c; margin: 4px 0 0; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } #num { font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #txt { font-size: 16.5px; line-height: 1.75; margin: 6px 0 8px; max-width: 42em; }
+  #kind { display: inline-block; color: #fff; font-size: 13px; border-radius: 5px; padding: 3px 9px; } .k1 { background: #8d560c; } .k2 { background: #17686e; } .k3 { background: #8a3f7c; }
+  #qa { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 6px; } #qa button { flex: 1 1 120px; min-height: 52px; background: #fff; border-radius: 8px; padding: 6px 12px; font-size: 17px; } #qa .ok { background: #ffd24a; opacity: 1; } #qw { margin: 4px 0; font-size: 16px; line-height: 1.7; min-height: 1.7em; }
+  #nav { display: flex; gap: 9px; margin-top: 12px; } #nav button { min-height: 50px; border-radius: 8px; background: #cfe2de; font-size: 16px; padding: 0 12px; flex: 1 1 auto; white-space: nowrap; } #nav #next { background: #0b2f38; color: #fff; flex: 2 1 auto; }
+  #nav button:not(:disabled):hover { background: #bcd6d1; } #nav #next:not(:disabled):hover { background: #14505e; }
+  .in-vr .sheet, .in-vr #layer, .in-vr #todo { display: none; }
+  @media (min-width: 900px) { .sheet { padding: 18px 28px 20px; } }
+  @media (max-height: 460px) { body { flex-direction: row; } .sheet { width: 46%; max-height: none; } }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<div id="view"><div id="todo" role="status" hidden></div><button id="layer" hidden>皮膚を透かす</button><div id="load"></div></div>
+<main class="sheet"><div>
+  <section id="hall">
+    <h1>モササウルス図鑑</h1>
+    <p id="all" hidden>図鑑コンプリート！</p>
+    <button id="enter" hidden>VRに入る</button>
+    <p id="note">標本を準備しています…</p>
+    <div id="list"></div>
+  </section>
+  <section id="card" hidden><div class="head"><h2 id="ttl"></h2><span id="num"></span></div><p id="txt"></p><span id="kind"></span></section>
+  <section id="quiz" hidden><h2 id="qq"></h2><div id="qa"></div><p id="qw" role="status"></p></section>
+  <div id="nav" hidden><button id="home">ホール</button><button id="again">もう一度きく</button><button id="prev">前へ</button><button id="next">次へ</button></div>
+</div></main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
