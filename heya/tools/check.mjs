@@ -1,0 +1,20 @@
+// 配置の計算を確かめる　node heya/tools/check.mjs
+import * as P from '../js/plan.js';
+let bad = 0; const t = (n, f) => { let e; try { e = f(); } catch (x) { e = x.stack; } if (e !== true) { bad++; console.log('NG', n, e); } else console.log('OK', n); };
+const R = P.unpackRoom(), eq = (a, b) => Math.abs(a - b) < 0.11 || `${a} ≠ ${b}`;
+t('壁から5cmなら吸いつく', () => { const q = P.make('desk', 65, 33); P.settle(q, [q], R); return q.x === 60 && q.z === 30 || JSON.stringify(q); });
+t('部屋の外に出ない', () => { for (const k in P.CAT) for (let r = 0; r < 360; r += 15) { const q = P.settle(P.make(k, 999, -99, r), [], R), e = P.ext(q); if (q.x + e.x > R.w + .1 || q.z - e.z < -.1) return k + r; } return true; });
+t('棚を並べるとすき間0でくっつく', () => { const a = P.make('shelf', 40, 17.5), b = P.make('shelf', 123, 20), i = [a, b]; P.settle(b, i, R); return b.x === 120 && !P.hits(b, i).length || JSON.stringify(b); });
+t('重なりを見つける', () => { const a = P.make('shelf', 40, 20), b = P.make('fridge', 60, 25); return P.hits(b, [a, b]).length === 1; });
+t('いすは机の下に入る', () => { const a = P.make('desk', 60, 30), b = P.make('office', 60, 50, 180); return !P.hits(b, [a, b]).length; });
+t('モニターは机に載り、ぶつからない', () => { const a = P.make('desk', 60, 30), b = P.make('monitor', 60, 20), i = [a, b]; return P.lift(b, i) === 72 && !P.hits(b, i).length && !P.hits(a, i).length; });
+t('机を動かして回すと、モニターもついてくる', () => { const a = P.make('desk', 60, 30), b = P.make('monitor', 60, 18), i = [a, b], n = P.riders(a, i); Object.assign(a, { x: 150, z: 100, r: 90 }); P.carry(a, n); return b.x === 138 && b.z === 100 && b.r === 90 && P.lift(b, i) === 72 || JSON.stringify(b); });
+t('斜めの重なり', () => { const a = P.make('desk', 100, 100, 45), b = P.make('box', 145, 145), c = P.make('box', 135, 65); return !P.hits(b, [a, b]).length && P.hits(c, [a, c]).length === 1 || [P.hits(b, [a, b]).length, P.hits(c, [a, c]).length] + ''; });
+t('すき間の数字', () => { const a = P.make('desk', 60, 30), b = P.make('shelf', 289.5, 40, 90), g = P.gaps(a, [a, b], R); return g[0].v === 0 && g[1].v === 152 && g[2].v === 0 && g[3].v === 163 || JSON.stringify(g); });
+t('壁付きのまま大きさを変える', () => { const q = P.make('desk', 60, 30); P.resize(q, 'w', 160, [q], R); P.resize(q, 'd', 70, [q], R); return q.x === 80 && q.z === 35 || JSON.stringify(q); });
+t('注意：ドア前・腰窓・エアコン', () => { const n = (k, x, z, r, s) => { const q = P.make(k, x, z, r, s); return P.notes(q, [q], R).join(); }; return n('box', 200, 200).includes('ドア') && n('shelf', 60, 17.5).includes('腰窓に90') && n('box', 20, 60, 0, [40, 40, 210]).includes('エアコン') && n('desk', 60, 30) === ''; });
+t('見本に重なりも注意もない', () => { const i = P.sample(); for (const q of i) { P.settle(q, i, R, 0); const n = P.notes(q, i, R); if (n.length && !(q.k === 'monitor' && n[0].includes('腰窓'))) return q.k + n; } return true; });
+t('追加は空いた所に入る', () => { const i = P.sample(); for (const k of ['chair', 'fridge', 'box']) { const q = P.place(k, i, R, 150, 110); i.push(q); if (P.hits(q, i).length) return k; } return true; });
+t('共有リンクの往復', () => { const i = P.sample(), d = P.decode(P.encode(R, i)); return JSON.stringify(P.pack(i)) === JSON.stringify(P.pack(d.items)) && JSON.stringify(d.room) === JSON.stringify(R); });
+t('こわれたデータで落ちない', () => P.unpack([['toString', 1, 1, 1, 1, 1, 1], ['desk', 'x'], null, 3]).length === 0);
+console.log(bad ? `${bad}件 NG` : '全部OK'); process.exit(bad ? 1 : 0);

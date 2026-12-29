@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>へやためし VR</title>
+<meta name="description" content="プレハブの部屋に実寸の家具を置いて、大きさとすき間を確かめる。Meta Quest 2 のブラウザで動きます。">
+<meta name="theme-color" content="#f3f4ee">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  @font-face { font-family: "BIZ UDGothic"; font-weight: 400; src: url(fonts/ud-400.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: "BIZ UDGothic"; font-weight: 700; src: url(fonts/ud-700.woff2) format("woff2"); font-display: swap; }
+  :root { --ink: #23302f; --paper: #f3f4ee; --line: #c4c9bf; --key: #ffd21f; --red: #b92c26; color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); font: 16px/1.6 "BIZ UDGothic", "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; }
+  header { display: flex; gap: 8px 16px; align-items: center; flex-wrap: wrap; justify-content: space-between; padding: max(10px, env(safe-area-inset-top)) 16px 10px; }
+  h1 { margin: 0; font-size: 20px; line-height: 1.3; }
+  #view { position: relative; min-height: 0; min-width: 0; overflow: hidden; background: #a9c9dd; }
+  #view canvas { display: block; touch-action: none; }
+  #say { position: absolute; left: 16px; right: 16px; bottom: 16px; margin: 0 auto; width: fit-content; max-width: 90%; padding: 8px 16px; background: var(--ink); color: #fff; border-radius: 8px; }
+  button { font: inherit; font-weight: 700; color: inherit; background: #fff; border: 2px solid var(--line); border-radius: 8px; min-height: 44px; padding: 6px 12px; cursor: pointer; touch-action: manipulation; }
+  button:hover { border-color: var(--ink); }
+  button:active { background: #e7eae0; }
+  button:disabled { opacity: .45; cursor: default; }
+  button[aria-pressed=true] { background: var(--key); border-color: var(--ink); }
+  :focus-visible { outline: 3px solid #1f6f8b; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .panel { overflow-y: auto; padding: 12px 16px max(14px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; max-height: 46dvh; border-top: 4px solid var(--key); }
+  #cat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #cat button { padding: 6px 2px; line-height: 1.35; }
+  #cat b { display: block; font-size: 15px; white-space: nowrap; }
+  small { font-weight: 400; font-size: 12px; }
+  #enter { background: var(--ink); color: #fff; border-color: var(--ink); font-size: 18px; padding: 10px 24px; }
+  #p-edit { display: grid; gap: 10px; }
+  .name { display: flex; gap: 4px 12px; align-items: baseline; flex-wrap: wrap; }
+  .name b { font-size: 20px; } .name p { margin: 0; font-size: 14px; } .bad { color: var(--red); font-weight: 700; }
+  .sz { display: grid; grid-template-columns: 3em 48px 1fr 48px; gap: 8px; align-items: center; font-weight: 700; }
+  input { font: inherit; font-weight: 700; font-size: 20px; text-align: center; width: 100%; min-width: 0; min-height: 44px; border: 2px solid var(--line); border-radius: 8px; background: #fff; color: inherit; }
+  .slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .slots button { line-height: 1.3; } .slots small { display: block; }
+  #novr { margin: 0; font-size: 14px; }
+  .danger { color: var(--red); }
+  dialog { border: 0; border-top: 6px solid var(--key); border-radius: 8px; padding: 20px; width: min(420px, calc(100vw - 32px)); background: var(--paper); color: inherit; }
+  dialog::backdrop { background: rgb(35 48 47 / .5); }
+  dialog h2 { margin: 0 0 12px; font-size: 20px; }
+  #dims { display: grid; gap: 8px; margin-bottom: 16px; }
+  #dims label { display: grid; grid-template-columns: 1fr 96px 2em; gap: 8px; align-items: center; } #dims i { font-style: normal; } #dims em { font-style: normal; font-size: 12px; margin-left: 8px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; white-space: nowrap; }
+  @media (min-width: 820px) { body { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 380px; } header { grid-column: 1 / 3; } .panel { max-height: none; border-top: 0; border-left: 4px solid var(--key); } }
+  @media (max-width: 359px) { #cat { grid-template-columns: repeat(3, 1fr); } }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<header>
+  <h1>へやためし VR</h1>
+  <div class="row" role="group" aria-label="見かた"><button type="button" data-view="over">全体</button><button type="button" data-view="top">真上</button><button type="button" data-view="walk">室内</button></div>
+</header>
+<div id="view"><p id="say" role="status" hidden></p></div>
+<div class="panel">
+  <button id="enter" type="button" hidden>VRに入る</button>
+  <section id="p-add" aria-label="家具を置く"><div id="cat"></div></section>
+  <section id="p-edit" aria-label="家具を直す" hidden>
+    <div class="name"><b id="e-name"></b><p id="e-note" aria-live="polite"></p></div>
+    <div class="sz"><span>幅</span><button type="button" data-act="size:w:-5" aria-label="幅を5cm小さく">−5</button><input id="n-w" type="number" inputmode="decimal" aria-label="幅（cm）"><button type="button" data-act="size:w:5" aria-label="幅を5cm大きく">+5</button></div>
+    <div class="sz"><span>奥行</span><button type="button" data-act="size:d:-5" aria-label="奥行を5cm小さく">−5</button><input id="n-d" type="number" inputmode="decimal" aria-label="奥行（cm）"><button type="button" data-act="size:d:5" aria-label="奥行を5cm大きく">+5</button></div>
+    <div class="sz"><span>高さ</span><button type="button" data-act="size:h:-5" aria-label="高さを5cm小さく">−5</button><input id="n-h" type="number" inputmode="decimal" aria-label="高さ（cm）"><button type="button" data-act="size:h:5" aria-label="高さを5cm大きく">+5</button></div>
+    <div class="row"><button type="button" data-act="rot:90">90°回す</button><button type="button" data-act="rot:15">15°回す</button><button type="button" data-act="dup">同じ物を足す</button><button type="button" data-act="del" class="danger">片づける</button><button type="button" data-act="done">閉じる</button></div>
+  </section>
+  <div class="slots" role="group" aria-label="配置の案"><button type="button" data-act="slot:0">A<small></small></button><button type="button" data-act="slot:1">B<small></small></button><button type="button" data-act="slot:2">C<small></small></button><button type="button" data-act="slot:3">共有<small></small></button></div>
+  <div class="row"><button type="button" data-act="undo" id="b-undo">元にもどす</button><button type="button" data-act="tape" id="b-tape">寸法を出す</button><button type="button" data-act="sit" id="b-sit">座った目線</button><button type="button" data-act="door" id="b-door">ドアを開ける</button><button type="button" id="b-room">部屋の寸法</button><button type="button" id="b-link">この案を送る</button></div>
+  <p id="novr">Quest 2 のブラウザでこのページを開くと、部屋の中に入れます。</p>
+</div>
+<dialog id="dlg" aria-labelledby="dlg-t"><form method="dialog"><h2 id="dlg-t">部屋の寸法</h2><div id="dims"></div><div class="row"><button value="ok">この寸法にする</button><button type="button" id="r-def">最初の値</button><button value="no" formnovalidate>やめる</button></div></form></dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
