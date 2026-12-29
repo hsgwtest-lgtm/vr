@@ -1,8 +1,8 @@
 // 配置の計算（描画なし・単位はcm）。x：エアコン壁→換気扇壁　z：腰窓壁→ドア壁　r：度
 export const ROOM = {
   w: 307, d: 223, h: 235,                                   // 実測
-  door: { gap: 27, w: 170, h: 190 },                        // gap：換気扇側の壁からドアまで（写真から推定）
-  win: { gap: 5, w: 170, h: 105, sill: 90 },                // gap：エアコン側の壁から腰窓まで／sill：床から窓の下端（推定）
+  door: { gap: 27, w: 170, h: 190, glass: 105 },                     // gap：換気扇側の壁からドアまで（写真から推定）／glass：ドアの上端から、ドアの窓の下端まで（実測）
+  win: { gap: 5, w: 180, h: 105, sill: 90 },                // gap：エアコン側の壁から腰窓まで／sill：床から窓の下端（幅・高さもふくめ、すべて写真から推定）
 };
 // 部屋の数値のうち、画面で直せるもの：[名前, 読む, 書く, 最小, 最大, 実測か]
 export const DIMS = [
@@ -12,9 +12,11 @@ export const DIMS = [
   ['ドアの脇（換気扇側）', (R) => R.door.gap, (R, v) => { R.door.gap = v; }, 0, 300, 0],
   ['腰窓の脇（エアコン側）', (R) => R.win.gap, (R, v) => { R.win.gap = v; }, 0, 300, 0],
   ['床から腰窓の下', (R) => R.win.sill, (R, v) => { R.win.sill = v; }, 20, 130, 0],
+  ['腰窓の幅', (R) => R.win.w, (R, v) => { R.win.w = v; }, 60, 300, 0],
+  ['腰窓の高さ', (R) => R.win.h, (R, v) => { R.win.h = v; }, 40, 150, 0],
 ];
 export function fitRoom(R) {                                // 開口部が壁からはみ出さないようにする
-  R.door.gap = clamp(R.door.gap, 0, R.w - R.door.w); R.win.gap = clamp(R.win.gap, 0, R.w - R.win.w); R.win.sill = clamp(R.win.sill, 20, R.h - R.win.h - 5); return R;
+  R.win.w = Math.min(R.win.w, R.w); R.door.gap = clamp(R.door.gap, 0, R.w - R.door.w); R.win.gap = clamp(R.win.gap, 0, R.w - R.win.w); R.win.sill = clamp(R.win.sill, 20, R.h - R.win.h - 5); return R;
 }
 // [名前, 幅, 奥行, 高さ, しるし]　table：下にいすが入る　seat：机の下に入る　top：上に置ける物
 export const CAT = {

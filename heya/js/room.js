@@ -17,8 +17,8 @@ export function buildRoom(R) {
   if (W - wx - ww > 0.3) seam(g.win, wx + ww + 0.12, 0, 'x'); if (dx > 0.3) seam(g.door, dx - 0.12, D, 'x'); seam(g.ac, 0, D - 1.06, 'z'); seam(g.fan, W, 1.0, 'z');
   /* 腰窓とブラインド */
   { const k = g.win, f = 0.04; for (const x of [wx + f / 2, wx + ww - f / 2, wx + ww / 2]) k.box(f, wh, 0.07, x, wy, -0.02, ALU); for (const y of [wy, wy + wh - f]) k.box(ww, f, 0.08, wx + ww / 2, y, -0.015, ALU); k.box(ww - 0.02, 0.035, 0.05, wx + ww / 2, wy + wh - 0.02, 0.035, WHITE); const n = Math.round(wh / 0.028); for (let i = 1; i < n; i++) k.box(ww - 0.04, 0.0015, 0.026, wx + ww / 2, wy + (i * wh) / n - 0.01, 0.035, '#dfe2e0', 0.35); for (const x of [0.2, 0.8]) k.box(0.003, wh, 0.003, wx + ww * x, wy, 0.05, WHITE); }
-  /* 引き違いドア：上半分がガラス。片方だけ動く */
-  const leafW = dw / 2 + 0.02, mid = dh * 0.5, doorG = new THREE.Group(), leaves = [];
+  /* 引き違いドア：上がガラス。片方だけ動く */
+  const leafW = dw / 2 + 0.02, mid = dh - R.door.glass / 100 - 0.037, doorG = new THREE.Group(), leaves = [];
   { const k = g.door, f = 0.04; for (const x of [dx + f / 2, dx + dw - f / 2]) k.box(f, dh, 0.11, x, 0, D + 0.03, ALU); k.box(dw, f, 0.11, dx + dw / 2, dh - f, D + 0.03, ALU); k.box(dw, 0.022, 0.12, dx + dw / 2, 0, D + 0.03, ALU);
     for (const i of [0, 1]) { const q = new Kit(), h = dh - 0.06, p = 0.045; for (const x of [-1, 1]) q.box(p, h, 0.028, x * (leafW - p) / 2, 0, 0, '#d3d7d5'); for (const y of [0, mid - 0.03, h - p]) q.box(leafW, p, 0.028, 0, y, 0, '#d3d7d5'); q.box(leafW - p, mid - p, 0.012, 0, p, 0, '#aeb3b0'); q.box(0.018, 0.12, 0.034, (i ? 1 : -1) * (leafW / 2 - 0.022), mid + 0.02, 0, DARK); const m = q.mesh(mats.solid), gl = new THREE.Mesh(new THREE.PlaneGeometry(leafW - p * 2, h - mid - p), mats.glass); gl.position.set(0, (h + mid) / 2, 0); m.add(gl); m.position.set(dx + (i ? dw - leafW / 2 - 0.02 : leafW / 2 + 0.02), 0.022, D + (i ? 0.018 : 0.052)); m.userData.x0 = m.position.x; doorG.add(m); leaves.push(m); } }
   /* エアコン側 */
