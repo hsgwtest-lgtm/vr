@@ -20,13 +20,14 @@ const sun = new THREE.DirectionalLight('#fff3dc', 2.1); sun.castShadow = true; s
 let roomG, out; function setRoom() { if (roomG) { scene.remove(roomG, out); for (const g of [roomG, out]) g.traverse((o) => o.geometry?.dispose()); } roomG = buildRoom(app.room); out = outside(app.room); scene.add(roomG, out); const [w, , d] = roomG.userData.size; sun.target.position.set(w / 2, 0.8, d / 2); sun.position.set(w / 2 - 3.4, 5.6, d / 2 + 5.6); app.items.forEach((q) => settle(q, app.items, app.room, 0)); dirty = true; }
 /* 影は、物が動いたときだけ描き直す */
 const tiny = new THREE.WebGLRenderTarget(1, 1), cam0 = new THREE.PerspectiveCamera(); let dirty = true;
-function relight() { const gs = Object.values(roomG.userData.groups), v = gs.map((g) => g.visible), xr = renderer.xr.enabled; gs.forEach((g) => { g.visible = true; }); renderer.xr.enabled = false; renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(tiny); renderer.render(scene, cam0); renderer.setRenderTarget(null); renderer.xr.enabled = xr; gs.forEach((g, i) => { g.visible = v[i]; }); }
+// VR中に描画先を切りかえると、そのフレームがヘッドセットに届かず空間ごと動いて見える。VRでは次の本番の描画で影も描く
+function relight() { if (app.xr()) { renderer.shadowMap.needsUpdate = true; return; } const gs = Object.values(roomG.userData.groups), v = gs.map((g) => g.visible), xr = renderer.xr.enabled; gs.forEach((g) => { g.visible = true; }); renderer.xr.enabled = false; renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(tiny); renderer.render(scene, cam0); renderer.setRenderTarget(null); renderer.xr.enabled = xr; gs.forEach((g, i) => { g.visible = v[i]; }); }
 
 /* ================= 家具 ================= */
 const meshes = new Map(), blobT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.filter = 'blur(6px)'; x.fillStyle = '#000'; x.fillRect(12, 12, 40, 40); return new THREE.CanvasTexture(c); })(), blobM = new THREE.MeshBasicMaterial({ map: blobT, transparent: true, opacity: 0.34, depthWrite: false }), blobG = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-function sync() {                                           // 配置 → 形
+let noted = null; function sync() {                                           // 配置 → 形
   const seen = new Set(); for (const q of app.items) { seen.add(q.id); const k = `${q.w}|${q.d}|${q.h}`; let m = meshes.get(q.id); if (!m || m.userData.k !== k) { if (m) { scene.remove(m); m.geometry.dispose(); } m = build(q, mats.solid); m.userData = { k, id: q.id }; const b = new THREE.Mesh(blobG, blobM); b.scale.set((q.w / 100) * 1.45, 1, (q.d / 100) * 1.45); b.position.y = 0.004; b.renderOrder = 1; m.add(b); scene.add(m); meshes.set(q.id, m); } m.position.set(q.x / 100, lift(q, app.items) / 100, q.z / 100); m.rotation.y = (q.r * Math.PI) / 180; }
-  for (const [id, m] of meshes) if (!seen.has(id)) { scene.remove(m); m.geometry.dispose(); meshes.delete(id); } if (!app.sel()) app.id = 0; dirty = true; panel.dirty = true; app.ver = (app.ver || 0) + 1;
+  for (const [id, m] of meshes) if (!seen.has(id)) { scene.remove(m); m.geometry.dispose(); meshes.delete(id); } if (!app.sel()) app.id = 0; dirty = true; const s = app.sel(), n = hands.some((h) => h.drag) && s ? notes(s, app.items, app.room).join() : null; if (n === null || n !== noted) panel.dirty = true; noted = n; app.ver = (app.ver || 0) + 1;
 }
 const snapShot = () => JSON.stringify({ cur: app.cur, items: pack(app.items), i: app.items.findIndex((q) => q.id === app.id) });
 const push = (s) => { app.undo.push(s); if (app.undo.length > 60) app.undo.shift(); };
@@ -59,9 +60,12 @@ function marks() {
 const ray = new THREE.Raycaster();
 const aim = (o, d) => { ray.set(o, d); ray.far = 8; const h = ray.intersectObjects([...meshes.values()], false)[0]; return h && { id: h.object.userData.id, p: h.point, d: h.distance }; };
 const onPlane = (o, d, y) => { const t = (y - o.y) / d.y; return d.y < -0.08 && t > 0 && t < 8 ? V().copy(o).addScaledVector(d, t) : null; };
+const pitch = (d) => Math.asin(clamp(-d.y, -1, 1));
 class Drag {
-  constructor(h, o, d) { const q = app.items.find((i) => i.id === h.id); this.id = h.id; app.pick(h.id); this.s = snapShot(); this.on = 0; this.rs = riders(q, app.items); this.y = Math.min(h.p.y, o.y - 0.35); this.dist = h.d; const p = this.y > -0.01 && onPlane(o, d, this.y); this.flat = !!p; const a = p || h.p; this.ox = q.x - a.x * 100; this.oz = q.z - a.z * 100; this.fx = q.x; this.fz = q.z; }
-  move(o, d, pull = 0) { const q = app.items.find((i) => i.id === this.id); if (!q) return; this.dist = clamp(this.dist + pull, 0.3, 5); const p = this.flat ? onPlane(o, d, this.y) : V().copy(o).addScaledVector(d, this.dist); if (!p) return; const x = q.x, z = q.z, nx = p.x * 100 + this.ox, nz = p.z * 100 + this.oz; if (!this.on && Math.hypot(nx - this.fx, nz - this.fz) < 1.5) return; this.on = 1; q.x = nx; q.z = nz; settle(q, app.items.filter((o) => !this.rs.some((n) => n.o === o)), app.room); if (q.x !== x || q.z !== z) { carry(q, this.rs); sync(); return true; } }
+  constructor(h, o, d) { const q = app.items.find((i) => i.id === h.id); this.id = h.id; app.pick(h.id); this.s = snapShot(); this.on = 0; this.rs = riders(q, app.items); this.y = Math.min(h.p.y, o.y - 0.35); this.dist = h.d; if (app.xr()) { const r0 = Math.max(0.25, Math.hypot(h.p.x - o.x, h.p.z - o.z)), a0 = pitch(d); this.off = Math.max(a0, 0.52) - a0; this.H = r0 * Math.tan(Math.min(1.4, a0 + this.off)); } const p = app.xr() ? this.reach(o, d) : onPlane(o, d, this.y); this.flat = !!p; const a = p || h.p; this.ox = q.x - a.x * 100; this.oz = q.z - a.z * 100; this.fx = q.x; this.fz = q.z; }
+  // VR：手の左右で左右に、上に向けると奥・下に向けると手前に動く。どの角度でつかんでも急に飛ばない
+  reach(o, d) { const l = Math.hypot(d.x, d.z) || 1e-4, r = clamp(this.H / Math.tan(clamp(pitch(d) + this.off, 0.12, 1.5)), 0.05, 4.5); return V(o.x + (d.x / l) * r, 0, o.z + (d.z / l) * r); }
+  move(o, d, pull = 0) { const q = app.items.find((i) => i.id === this.id); if (!q) return; this.dist = clamp(this.dist + pull, 0.3, 5); if (pull && this.H) this.H = clamp(this.H * (1 + pull), 0.1, 6); const p = this.H ? this.reach(o, d) : this.flat ? onPlane(o, d, this.y) : V().copy(o).addScaledVector(d, this.dist); if (!p) return; const x = q.x, z = q.z, nx = p.x * 100 + this.ox, nz = p.z * 100 + this.oz; if (!this.on && Math.hypot(nx - this.fx, nz - this.fz) < 1.5) return; this.on = 1; q.x = nx; q.z = nz; settle(q, app.items.filter((o) => !this.rs.some((n) => n.o === o)), app.room); if (q.x !== x || q.z !== z) { carry(q, this.rs); sync(); return true; } }
   spin(a) { const q = app.sel(); if (!q) return; const x = q.x, z = q.z; q.r = (q.r + a + 360) % 360; settle(q, app.items, app.room); carry(q, this.rs); this.ox += q.x - x; this.oz += q.z - z; sync(); }
   end() { if (snapShot() !== this.s) push(this.s); keep(); }
 }
@@ -78,7 +82,7 @@ function hold() { const l = hands.find((h) => h.on && h.src?.handedness === 'lef
 const pulse = (h, a = 0.4, ms = 18) => h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(a, ms);
 function rays(h) { h.c.updateWorldMatrix(true, false); h.o.setFromMatrixPosition(h.c.matrixWorld); h.d.set(0, 0, -1).transformDirection(h.c.matrixWorld); }
 function grab(h) { if (!h.on || h.drag || h.rep) return; rays(h); const p = h !== app.owner && panel.hit(h.o, h.d); if (p) { if (p.act) { app.act(p.act); pulse(h); if (p.act.startsWith('size')) h.rep = { a: p.act, t: -0.45 }; } return; } const t = aim(h.o, h.d); if (t && !hands.some((o) => o.drag)) { h.drag = new Drag(t, h.o, h.d); pulse(h, 0.6, 30); } }
-function release(h) { h.rep = null; if (h.drag) { h.drag.end(); h.drag = null; } }
+function release(h) { h.rep = null; if (h.drag) { h.drag.end(); h.drag = null; panel.dirty = dirty = true; } }
 function recenter() { const [w, , d] = roomG.userData.size; if (!app.xr()) return; rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); rig.updateMatrixWorld(true); sight(); turn(-Math.atan2(-look.x, -look.z)); sight(); rig.position.x += w * 0.55 - head.x; rig.position.z += d - 0.45 - head.z; rig.updateMatrixWorld(true); }
 function sight() { camera.updateWorldMatrix(true, false); camera.getWorldPosition(head); camera.getWorldDirection(look); look.y = 0; if (look.lengthSq() < 1e-6) look.set(0, 0, -1); look.normalize(); }
 function turn(a) { rig.position.sub(head).applyAxisAngle(UP, a).add(head); rig.rotation.y += a; rig.updateMatrixWorld(true); }
@@ -92,7 +96,7 @@ function xrStep(dt) {
     else if (left) { if (Math.hypot(x, y) > 0.2) { const s = V(-look.z, 0, look.x), v = V().addScaledVector(look, -y).addScaledVector(s, x).multiplyScalar(dt * 1.1); rig.position.x += clamp(head.x + v.x, 0.25, w - 0.25) - clamp(head.x, 0.25, w - 0.25); rig.position.z += clamp(head.z + v.z, 0.25, d - 0.25) - clamp(head.z, 0.25, d - 0.25); } } else if (flick) turn((-flick * Math.PI) / 6);
     if (h.rep && (h.rep.t += dt) > 0.13) { h.rep.t = 0; app.act(h.rep.a); }
   }
-  rig.updateMatrixWorld(true); sight(); panel.draw(); let hi = 0; for (const h of hands) { if (!h.on) continue; rays(h); const p = h !== app.owner && panel.hit(h.o, h.d); if (p) hi = panel.hi.visible; const t = !p && (h.drag ? { d: h.drag.flat ? 0 : h.drag.dist } : aim(h.o, h.d)), L = p ? p.p.distanceTo(h.o) : t?.d || (h.drag ? (h.drag.y - h.o.y) / Math.min(-0.08, h.d.y) : 1.6); h.line.scale.set(1, 1, L); const own = h === app.owner; h.line.visible = !own || (!!t && (!panel.g.visible || !!h.drag)); h.dot.visible = own ? h.line.visible : !!p || !!t; if (h.dot.visible) h.dot.position.copy(h.o).addScaledVector(h.d, L); } panel.hi.visible = !!hi;
+  rig.updateMatrixWorld(true); sight(); panel.draw(); let hi = 0; for (const h of hands) { if (!h.on) continue; rays(h); const p = h !== app.owner && panel.hit(h.o, h.d); if (p) hi = panel.hi.visible; const t = !p && (h.drag ? { d: aim(h.o, h.d)?.d || h.drag.dist } : aim(h.o, h.d)), L = p ? p.p.distanceTo(h.o) : t?.d || 1.6; h.line.scale.set(1, 1, L); const own = h === app.owner; h.line.visible = !own || (!!t && (!panel.g.visible || !!h.drag)); h.dot.visible = own ? h.line.visible : !!p || !!t; if (h.dot.visible) h.dot.position.copy(h.o).addScaledVector(h.d, L); } panel.hi.visible = !!hi;
 }
 let session = null, recent = 0;
 async function check() { const ok = window.isSecureContext && await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false); $('enter').hidden = !ok; $('novr').hidden = !!ok; }
@@ -131,10 +135,10 @@ function shared() { const m = /^#p=([\w-]+)$/.exec(location.hash); if (!m) retur
 addEventListener('hashchange', () => { shared(); setRoom(); sync(); });
 
 /* ================= 毎フレーム ================= */
-let last = 0; function loop(ms) {
+let last = 0, skip = 0; function loop(ms) {
   const dt = Math.min(0.05, Math.max(0, (ms - last) / 1000)); last = ms; if (slideDoor(roomG, dt, app.doorWant)) dirty = true;
   if (app.xr()) { if (recent > 0 && renderer.xr.getCamera().cameras.length && --recent === 0) recenter(); xrStep(dt); eye.copy(head); } else { flatCam(); camera.getWorldPosition(eye); dom(); }
-  if (!app.xr()) { const k = (Math.tan((camera.fov * Math.PI) / 360) * 60) / Math.max(200, $('view').clientHeight); for (const t of [...tags, nameT]) t.k = k; } marks(); if (dirty) { dirty = false; relight(); } renderer.render(scene, camera);
+  if (!app.xr()) { const k = (Math.tan((camera.fov * Math.PI) / 360) * 60) / Math.max(200, $('view').clientHeight); for (const t of [...tags, nameT]) t.k = k; } marks(); if (dirty && (!hands.some((h) => h.drag) || ++skip % 3 === 0)) { dirty = false; relight(); } renderer.render(scene, camera);
 }
 await Promise.race([Promise.all([document.fonts.load('700 28px "BIZ UDGothic"', '机'), document.fonts.load('400 20px "BIZ UDGothic"', '机')]), new Promise((r) => setTimeout(r, 4000))]).catch(() => {});
 shared(); setRoom(); sync(); new ResizeObserver(fitView).observe($('view')); fitView(); check(); navigator.xr?.addEventListener?.('devicechange', check); renderer.setAnimationLoop(loop); document.body.classList.add('ready');
