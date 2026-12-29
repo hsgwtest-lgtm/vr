@@ -1,5 +1,5 @@
 // つながっていれば常に最新を取得し、オフラインのときだけ保存分を使う
-const CACHE = 'heya-v2';
+const CACHE = 'heya-v3';
 const FILES = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/main.js', 'js/plan.js', 'js/kit.js', 'js/items.js', 'js/room.js', 'js/panel.js', 'fonts/ud-400.woff2', 'fonts/ud-700.woff2',
   'vendor/three.module.min.js', 'vendor/three.core.min.js', 'vendor/BufferGeometryUtils.js'];
